@@ -2355,7 +2355,15 @@ footer b { color: var(--ink); font-weight: 600; }
         term.textContent = element.dataset.tooltipTitle;
         bubble.append(term);
       }
-      bubble.append(document.createTextNode(element.dataset.tooltip));
+      const text = element.dataset.tooltip;
+      const allowance = text.match(/^25 points\./)?.[0];
+      if (allowance) {
+        const emphasis = document.createElement('em');
+        emphasis.textContent = allowance;
+        bubble.append(emphasis, document.createTextNode(text.slice(allowance.length)));
+      } else {
+        bubble.append(document.createTextNode(text));
+      }
       bubble.hidden = false;
       const ids = new Set((element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
       ids.add(bubble.id);
