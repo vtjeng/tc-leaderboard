@@ -39,6 +39,7 @@
   --bad: #d03b3b;
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #4a3aa7; --s8: #e34948;
+  --s9: #008fa6; --s10: #97633f; --s11: #a735a4; --s12: #66717e;
   --font-display: "VT323", ui-monospace, "Cascadia Mono", Menlo, monospace;
   --font-body: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-data: "Atkinson Hyperlegible Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
@@ -62,6 +63,7 @@
     --hairline: rgba(238, 241, 238, 0.12);
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
     --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+    --s9: #29b6c8; --s10: #c19065; --s11: #d276ce; --s12: #a9b3bf;
     color-scheme: dark;
   }
 }
@@ -78,6 +80,7 @@
   --hairline: rgba(238, 241, 238, 0.12);
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
   --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
+  --s9: #29b6c8; --s10: #c19065; --s11: #d276ce; --s12: #a9b3bf;
   color-scheme: dark;
 }
 
@@ -627,8 +630,8 @@ footer b { color: var(--ink); font-weight: 600; }
     'vtjeng', 'rohitgandikota', 'asriniva', 'daoa0601', 'jadenzhou', 'jon-bell',
     'jrqc', 'lockwo', 'noahbpeterson', 'richie3366', 'serteal', 'teoman21',
   ].map((name, index) => [name, index]));
-  // Eight existing colours, then two sets of bands as on tennis.vtjeng.com.
-  const SERIES_COLOURS = 8;
+  // One solid colour per finalist; extra identities can use bands.
+  const SERIES_COLOURS = FINALIST_STYLES.size;
   const SERIES_STYLES = SERIES_COLOURS * 3;
   const BAND_PERIOD = 6;
   const BAND_WIDTH = BAND_PERIOD * 0.4;

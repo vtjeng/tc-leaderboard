@@ -26,9 +26,9 @@ const styles = page => page.locator('#tbody tr .key[aria-pressed="true"]').evalu
       const legend = page.locator('#legend .chip').filter({ hasText: team }).locator('.linekey');
       assert.equal(await legend.evaluate(el => el.style.getPropertyValue('--swatch')), original[team].swatch);
     }
-    // Removing and re-adding a banded team cannot repaint any team.
-    const banded = teams.find(team => original[team].swatch.includes('gradient'));
-    const key = page.locator(`tr[data-team="${banded}"] .key`);
+    assert.ok(Object.values(original).every(s => !s.swatch.includes('gradient')), 'every finalist has a solid colour');
+    // Removing and re-adding a team cannot repaint any team.
+    const key = page.locator(`tr[data-team="${teams.at(-1)}"] .key`);
     await key.click();
     await key.click();
     assert.deepEqual(await styles(page), original);
@@ -51,6 +51,9 @@ const styles = page => page.locator('#tbody tr .key[aria-pressed="true"]').evalu
     for (const colorScheme of ['dark', 'light']) {
       await page.emulateMedia({ colorScheme });
       assert.deepEqual(await styles(page), original);
+      const rendered = await page.locator('#tbody .key[aria-pressed="true"] .dot').evaluateAll(dots => dots.map(dot => getComputedStyle(dot).backgroundColor));
+      assert.equal(new Set(rendered).size, teams.length, 'the twelve actual colours are distinct in each theme');
+      assert.ok(rendered.every(color => color !== 'rgba(0, 0, 0, 0)'));
     }
     // Synthetic scores exercise all twelve lines, since most real evaluations are pending.
     const times = ['2026-11-29T12:00:00Z', '2026-11-29T18:00:00Z']; // Two runs produce visible line segments.

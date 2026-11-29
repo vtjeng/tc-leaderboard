@@ -204,9 +204,8 @@ phases share immediate definition tooltips. The phase-one footer retains the
 historical scoring cutoff and the judge's carried-score caveat.
 
 Team styles stay fixed across phases, rankings, selection changes, reloads, and
-shared links. The 12 phase-two finalists have distinct styles: eight solid colours
-and four with diagonal bands. Other teams receive a deterministic name-based
-style from the same colours and bands; repeats are allowed. All teams can be
+shared links. The 12 phase-two finalists each have a distinct solid colour. Other
+teams receive a deterministic name-based style from the same colours and bands; repeats are allowed. All teams can be
 highlighted. Lines, overview, markers, legend swatches, tooltip keys, and table
 selection dots use the same style. Saved and shared selections contain names,
 without colour slots.
