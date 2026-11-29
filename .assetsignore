@@ -1,3 +1,6 @@
-# Publish only the page; it reads data directly from GitHub.
+# Bundle scoring histories for previews; production reads current data from GitHub.
 *
 !index.html
+!data/
+!data/leaderboard.csv
+!data/phase-two.csv

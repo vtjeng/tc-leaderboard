@@ -62,8 +62,9 @@ Cloudflare Workers Builds deploys the page to
 <https://tc-leaderboard.vtjeng.com/> on pushes to `main` (`wrangler.toml`). To
 skip CSV-only deployments, configure the Cloudflare Git integration's build
 watch paths to include `*` and exclude `data/*.csv`. The Worker serves
-only the files `.assetsignore` allows, so a new file the page loads must be
-added there.
+only the files `.assetsignore` allows. Branch previews on `workers.dev` use the
+CSV histories bundled with their commit; production reads current data from
+GitHub. A new file the page loads must be added to `.assetsignore`.
 To view it locally, serve this folder over HTTP and open
 <http://localhost:8000/>; localhost uses the checked-in CSV:
 

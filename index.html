@@ -570,9 +570,10 @@ footer b { color: var(--ink); font-weight: 600; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
 (() => {
-  // Hosted dashboards read GitHub directly so data commits need no deployment.
-  // Local development and browser checks use the checked-in CSV.
-  const CSV_URL = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  // Production reads GitHub directly so data commits need no deployment.
+  // Previews and local development use the histories bundled with this commit.
+  const CSV_URL = (location.hostname.endsWith('.workers.dev')
+    || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname))
     ? 'data/leaderboard.csv'
     : 'https://raw.githubusercontent.com/vtjeng/tc-leaderboard/main/data/leaderboard.csv';
   // The leaderboard's sparkline starts here; the two scoring schemes before
