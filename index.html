@@ -2472,6 +2472,8 @@ footer b { color: var(--ink); font-weight: 600; }
     });
     node.addEventListener('keydown', navigateRuns);
     node.addEventListener('blur', hideHover);
+    // Dismiss before the resize redraw so old tooltip coordinates cannot overflow.
+    window.addEventListener('resize', hideHover);
     // A mouse drag's end can go missing (a release outside the frame). One
     // still open after the mouse is released, or while it moves with no
     // button held, is finished here; touch gestures are left to the brush.
