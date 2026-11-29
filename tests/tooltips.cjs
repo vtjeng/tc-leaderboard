@@ -32,6 +32,31 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
       await page.keyboard.press('Escape');
       assert.equal(await bubble.isVisible(), false);
     }
+    // Every metric in each phase exposes its definition without changing the selection.
+    for (const phase of ['2', '1']) {
+      await page.locator(`label:has(#phase-${phase === '1' ? 'one' : 'two'})`).click();
+      const before = new URL(page.url()).searchParams.get('metric');
+      const group = page.locator(phase === '1' ? '#metric-options' : '#phase-two-metric-options');
+      for (const label of await group.locator('label').all()) {
+        await label.hover();
+        const radio = label.locator('input');
+        assert.equal(await bubble.locator('strong').textContent(), await radio.getAttribute('data-tooltip-title'));
+        await radio.focus();
+        assert.ok((await radio.getAttribute('aria-describedby')).includes('help-tooltip'));
+        assert.equal(new URL(page.url()).searchParams.get('metric'), before);
+        await page.keyboard.press('Escape');
+      }
+      if (phase === '1') {
+        // The former footer definitions are now accessible from the introductory terms.
+        for (const term of await page.locator('#phase-one-summary [data-definition]').all()) {
+          await term.hover();
+          assert.equal(await bubble.locator('strong').textContent(), await term.getAttribute('data-tooltip-title'));
+        }
+        // Only the historical scoring cutoff and carried-score caveat remain below.
+        assert.equal(await page.locator('#phase-one-notes li').count(), 2);
+      }
+    }
+    await page.locator('label:has(#phase-two)').click();
     // Formula and variable headers sit directly above their corresponding score columns.
     await page.locator('#standings').scrollIntoViewIfNeeded();
     assert.equal(await page.locator('#thead tr').first().locator('th.score-formula').allTextContents().then(a => a.join('|')), 'C×M/100|M');
@@ -66,6 +91,12 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     assert.ok(box.x >= 0 && box.x + box.width <= 390); // The tooltip stays inside the phone viewport.
     await touch.locator('h1').tap();
     assert.equal(await touchBubble.isVisible(), false);
+    await touch.locator('label:has(#phase-one)').tap();
+    await touch.locator('#phase-one-summary [data-definition="playable"]').tap();
+    assert.match(await touchBubble.textContent(), /Chromium/);
+    await touch.locator('label:has(#metric-prng)').tap();
+    assert.equal(await touchBubble.locator('strong').textContent(), 'PRNG');
+    assert.equal(await touch.locator('#metric-prng').isChecked(), true);
     await touch.close();
     assert.deepEqual(errors, []);
     console.log('Formula placement, neutral totals, introductory component help, instant pointer/focus/touch tooltips, dismissal, tablet fit, and viewport clamping passed.');

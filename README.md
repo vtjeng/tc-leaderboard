@@ -198,3 +198,7 @@ font faces retain their existing Google Fonts stylesheet.
 Each phase has four introductory scoring rows. Both summaries and metric-control
 groups share their layout space, so changing phase preserves the chart's vertical
 position. The remaining phase-one explanations stay below the table.
+
+Phase-one scoring terms in the introductory summary and metric selectors in both
+phases share immediate definition tooltips. The phase-one footer retains the
+historical scoring cutoff and the judge's carried-score caveat.

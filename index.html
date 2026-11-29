@@ -431,11 +431,11 @@ tbody tr.is-blocked { cursor: not-allowed; }
 .phase-summary { grid-area: 1 / 1; align-self: start; min-width: 0; }
 .phase-summary[aria-hidden="true"] { visibility: hidden; }
 .phase-notes ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
-.component-help {
+.term-help {
   appearance: none; border: 0; border-bottom: 1px dotted var(--ink-2); border-radius: 0;
   background: transparent; color: var(--ink); font: inherit; padding: 0; cursor: help;
 }
-.component-help:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.term-help:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .help-tooltip {
   position: fixed; z-index: 20; max-width: min(22rem, calc(100vw - 24px));
   padding: 0.55rem 0.7rem; border: 1px solid var(--hairline); border-radius: 8px;
@@ -487,10 +487,10 @@ footer b { color: var(--ink); font-weight: 600; }
     <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> for both contest phases.</p>
     <div class="phase-notes" id="scoring-notes">
       <ul id="phase-one-summary" class="phase-summary">
-        <li><b>Points</b> count screens that match the original C game exactly, one point per recorded step.</li>
-        <li><b>PRNG</b> is the share of matching random-number calls; Combined weights each pool by its maximum points.</li>
-        <li><b>Sessions</b> count games matched end to end; <b>Anim</b> counts matched animation frames.</li>
-        <li><b>Pool</b> applies to chart and table: Combined adds the 44 public and 44 held-out sessions.</li>
+        <li><button type="button" class="term-help" data-definition="points">Points</button>, <button type="button" class="term-help" data-definition="prng">PRNG</button>, <button type="button" class="term-help" data-definition="sessions">Sessions</button>, and <button type="button" class="term-help" data-definition="anim">Anim</button> compare each port with the original C game.</li>
+        <li><button type="button" class="term-help" data-definition="show">Show</button> switches between matched and remaining values; fewer remaining is better.</li>
+        <li><button type="button" class="term-help" data-definition="pool">Pool</button> applies to chart and table. Combined adds the 44 public and 44 held-out sessions.</li>
+        <li><button type="button" class="term-help" data-definition="speed">Speed</button> and <button type="button" class="term-help" data-definition="playable">Playable</button> are additional checks; official ranking uses combined points.</li>
       </ul>
       <ul id="phase-two-notes" class="phase-summary" aria-hidden="true" inert>
         <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
@@ -604,11 +604,6 @@ footer b { color: var(--ink); font-weight: 600; }
 
   <footer id="phase-one-notes">
     <ul>
-      <li><b>Show</b> switches Points, PRNG, Sessions, and Anim between matched and remaining values in the chart and table. Fewer remaining is better.</li>
-      <li><b>Screen</b> is points as a share of the maximum shown under the column header; hover a Points cell to see it. Each screen is 80&times;24 characters.</li>
-      <li><b>Startup</b> and <b>Per move</b> are the two terms of the judge's linear speed fit, startup_ms + per_move_ms &times; moves, which is not split by pool. The table's Speed column shows both.</li>
-      <li><b>Playable</b> is the judge's browser check: the build loads in headless Chromium without errors and stays under the judge's time limit per move.</li>
-      <li>The official leaderboard ranks teams by points; Anim, Startup, Per move and Playable are shown there for information only. This page's default order matches it (combined points), but you can sort the table by any column.</li>
       <li>The chart starts at the judge's <a href="https://github.com/davidbau/mazesofmenace/blob/ab5732da9dfdb991cfdaaefc6198751b689b0114/leaderboard/index.html#L532-L542">scoring-rule change on May 5, 2026, 23:55 UTC</a>, as the leaderboard's own sparkline does. The two earlier scoring schemes produced point totals that are not comparable.</li>
       <li>When the judge cannot score a fork, that run carries the fork's last good numbers.</li>
     </ul>
@@ -690,6 +685,22 @@ footer b { color: var(--ink); font-weight: 600; }
         : r[PHASE_TWO_COMPONENTS.has(key) ? `${key}_points` : key],
     };
   }
+  const DEFINITIONS = {
+    points: { title: 'Points', text: 'One point per recorded step whose 80×24 screen matches the original C game exactly. Remaining shows unmatched steps. Screen percentage is points divided by the maximum under the column header; hover a Points cell to see it.' },
+    prng: { title: 'PRNG', text: 'The share of matching random-number calls. Combined weights each pool by its maximum points. Remaining shows the percentage of unmatched calls.' },
+    sessions: { title: 'Sessions', text: 'Sessions matched end to end. Remaining counts sessions that do not match completely.' },
+    anim: { title: 'Animation frames', text: 'Matched animation frames. Remaining counts unmatched frames. The official leaderboard shows this for information; it ranks teams by points.' },
+    show: { title: 'Matched / Remaining', text: 'Switches Points, PRNG, Sessions, and Anim between matched values and the amount still unmatched, in both chart and table. Fewer remaining is better. Timings and playability do not change.' },
+    pool: { title: 'Pool', text: 'Applies to the chart and table. Combined sums the 44 public and 44 held-out sessions, as the official leaderboard ranks them. Public or Held-out shows only that pool. You can sort the table by any column.' },
+    speed: { title: 'Speed', text: 'The judge fits startup time + time per move × moves. The table shows both terms; the Startup and Per move metrics chart them separately. Speed is not split by pool and does not affect the official ranking.' },
+    startup: { title: 'Startup', text: 'Estimated startup time from the judge’s linear speed fit: startup time + time per move × moves. Shown in milliseconds and shared across pools. The table’s Speed column shows both terms.' },
+    permove: { title: 'Per move', text: 'Estimated additional milliseconds per move from the judge’s linear speed fit. Shared across pools. The table’s Speed column shows startup time + time per move.' },
+    playable: { title: 'Playable', text: 'The build loads in headless Chromium without errors and stays under the judge’s time limit per move. This browser check does not affect the official points ranking.' },
+    composite: { title: 'Composite', text: 'Correctness (C) × maintainability (M) / 100. All three scores are out of 100; higher is better. This is the phase-two ranking score. A dash means no score is available yet.' },
+    correctness: { title: 'Correctness (C)', text: 'The sum of Base NetHack parity, Livesnap portable state, Undo/Redo, and Extension parity. Each component is worth 25 points, giving a maximum of 100.' },
+    maintainability: { title: 'Maintainability (M)', text: 'Combines Delta Efficiency and Diff Readability, out of 100. Provisional scores use assumed or carried readability until the revision is evaluated. It scales correctness in the composite score.' },
+    ...PHASE_TWO_COMPONENT_HELP,
+  };
   function metricMax(metric, r, pool) {
     return typeof metric.max === 'number' ? metric.max : metric.max ? pooled(r, pool, metric.max) : null;
   }
@@ -2320,7 +2331,10 @@ footer b { color: var(--ink); font-weight: 600; }
     let hovered = null;
     let focused = null;
     let anchor = null;
-    const trigger = node => node instanceof Element ? node.closest('[data-tooltip]') : null;
+    const trigger = node => {
+      const target = node instanceof Element ? node.closest('[data-tooltip]') : null;
+      return target?.matches('label') ? target.querySelector('input') : target;
+    };
     function hide() {
       if (anchor) {
         const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== bubble.id);
@@ -2333,7 +2347,7 @@ footer b { color: var(--ink); font-weight: 600; }
     function show(element) {
       hide();
       if (!element?.isConnected || !element.dataset.tooltip) return;
-      const rect = element.getBoundingClientRect();
+      const rect = (element.matches('input') ? element.closest('label') : element).getBoundingClientRect();
       if (rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return;
       anchor = element;
       bubble.replaceChildren();
@@ -2372,8 +2386,9 @@ footer b { color: var(--ink); font-weight: 600; }
     });
     // Touch taps explicitly open help; a tap elsewhere dismisses it.
     document.addEventListener('click', event => {
-      const button = event.target.closest('.component-help');
-      if (button) show(button);
+      const button = event.target.closest('.term-help');
+      const metric = event.target.closest('label')?.querySelector('input[name="metric"]');
+      if (button || metric) show(button ?? metric);
       else if (!bubble.contains(event.target)) { hovered = null; focused = null; hide(); }
     });
     window.addEventListener('scroll', () => {
@@ -2555,11 +2570,17 @@ footer b { color: var(--ink); font-weight: 600; }
     [...PHASE_TWO_COMPONENTS].forEach((key, i) => {
       if (i) $('component-help').append(document.createTextNode(i === PHASE_TWO_COMPONENTS.size - 1 ? ', and ' : ', '));
       const button = document.createElement('button');
-      button.type = 'button'; button.className = 'component-help'; button.dataset.component = key;
+      button.type = 'button'; button.className = 'term-help'; button.dataset.component = key;
       button.textContent = PHASE_TWO_LABELS[key];
-      button.dataset.tooltipTitle = PHASE_TWO_COMPONENT_HELP[key].title;
-      button.dataset.tooltip = PHASE_TWO_COMPONENT_HELP[key].text;
+      button.dataset.definition = key;
       $('component-help').append(button);
+    });
+    document.querySelectorAll('[data-definition], input[name="metric"]').forEach(element => {
+      const definition = DEFINITIONS[element.dataset.definition ?? element.value];
+      for (const target of element.matches('input') ? [element, element.closest('label')] : [element]) {
+        target.dataset.tooltipTitle = definition.title;
+        target.dataset.tooltip = definition.text;
+      }
     });
     const params = new URLSearchParams(location.search);
     const linkedPhase = URL_KEYS.some(key => params.has(key));
