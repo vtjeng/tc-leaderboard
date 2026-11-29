@@ -185,3 +185,7 @@ responsive layouts. Run it with the same server and `NODE_PATH` as the other che
 
 `python3 -m unittest discover -s tests -p import_data.py` checks phase-two field
 mapping and the distinction between zero, missing, and provisional scores.
+
+`tests/tooltips.cjs` checks the composite formula, introductory component help,
+immediate tooltips with mouse, keyboard and touch, dismissal, viewport bounds,
+and tablet table width. Run it with the same server and `NODE_PATH`.

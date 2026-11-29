@@ -21,7 +21,7 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     assert.equal(await page.locator('#display-seg').isVisible(), false);
     assert.equal(await page.locator('#tbody tr').first().getAttribute('data-team'), 'vtjeng');
     const sumHeader = page.locator('#thead th[scope="colgroup"]');
-    assert.equal(await sumHeader.textContent(), 'Correctness = Base + Live + Undo + Ext.');
+    assert.equal(await sumHeader.textContent(), 'C = Base + Live + Undo + Ext.');
     // The total and four terms share one column group.
     assert.equal(await sumHeader.getAttribute('colspan'), '5');
     // Pin the first published run so future data refreshes do not change expectations.

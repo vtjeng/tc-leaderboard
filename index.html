@@ -356,8 +356,7 @@ th[aria-sort="ascending"] .sort .col-label::after { content: "\2009\25B4"; }
 .phase-two-table :is(th, td).rank-delta { width: 3ch; min-width: 3ch; }
 .phase-two-table td.rank { width: auto; }
 .correctness-part { background: color-mix(in srgb, var(--ink) 3%, transparent); }
-.correctness-total { font-weight: 600; }
-.correctness-sum .col-label { letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.score-formula .col-label, .correctness-sum .col-label { letter-spacing: 0; text-transform: none; color: var(--ink-2); }
 thead th.group { text-align: center; padding-bottom: 0.3rem; }
 td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
 /* A vertical rule opens every metric column (Points, PRNG, Sessions, Anim,
@@ -410,6 +409,19 @@ tbody tr.is-blocked { cursor: not-allowed; }
 .play.no .icon { color: var(--bad); }
 
 [hidden] { display: none !important; }
+.phase-notes { color: var(--ink-2); font-size: var(--step--1); }
+.phase-notes ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+.component-help {
+  appearance: none; border: 0; border-bottom: 1px dotted var(--ink-2); border-radius: 0;
+  background: transparent; color: var(--ink); font: inherit; padding: 0; cursor: help;
+}
+.component-help:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.help-tooltip {
+  position: fixed; z-index: 20; max-width: min(22rem, calc(100vw - 24px));
+  padding: 0.55rem 0.7rem; border: 1px solid var(--hairline); border-radius: 8px;
+  background: var(--surface); color: var(--ink); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  font-size: var(--step--1); line-height: 1.45; white-space: pre-line;
+}
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 footer { color: var(--ink-2); font-size: var(--step--1); }
 footer ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
@@ -453,6 +465,14 @@ footer b { color: var(--ink); font-weight: 600; }
   </div>
   <header>
     <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> for both contest phases.</p>
+    <div id="phase-two-notes" class="phase-notes" hidden>
+      <ul>
+        <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
+        <li><b>Correctness (<var>C</var>)</b> gives 25 points each to <span id="component-help"></span>. Hover, focus, or tap a component to learn what it measures.</li>
+        <li><b>Maintainability (<var>M</var>)</b> combines Delta Efficiency and Diff Readability. Provisional scores use assumed or carried readability until the revision is evaluated.</li>
+        <li>A dash means no score is available yet. See the <a href="https://mazesofmenace.ai/phase-two/">rules</a> and <a href="https://mazesofmenace.ai/leaderboard/phase2/">official leaderboard</a>.</li>
+      </ul>
+    </div>
     <p class="sub" id="phase-note" role="status"></p>
     <p class="updated">Latest scoring run: <time id="latest-run">loading&hellip;</time></p>
   </header>
@@ -532,16 +552,16 @@ footer b { color: var(--ink); font-weight: 600; }
     <div class="st-head">
       <h2 id="st-title">Standings at <span id="st-time">&hellip;</span></h2>
       <div class="st-nav" role="group" aria-label="Navigate scoring runs">
-        <button id="st-first" type="button" aria-label="First scoring run" title="First scoring run (Home)" disabled>⇤</button>
-        <button id="st-prev" type="button" aria-label="Previous scoring run" title="Previous scoring run (←)" disabled>←</button>
-        <button id="st-play" type="button" aria-label="Play scoring runs" aria-pressed="false" title="Play scoring runs" disabled>
+        <button id="st-first" type="button" aria-label="First scoring run" data-tooltip="First scoring run (Home)" disabled>⇤</button>
+        <button id="st-prev" type="button" aria-label="Previous scoring run" data-tooltip="Previous scoring run (←)" disabled>←</button>
+        <button id="st-play" type="button" aria-label="Play scoring runs" aria-pressed="false" data-tooltip="Play scoring runs" disabled>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
             <path class="play-icon" d="M8 5v14l11-7z"/>
             <path class="pause-icon" d="M6 5h4v14H6zm8 0h4v14h-4z"/>
           </svg>
         </button>
-        <button id="st-next" type="button" aria-label="Next scoring run" title="Next scoring run (→)" disabled>→</button>
-        <button id="st-last" type="button" aria-label="Last scoring run" title="Last scoring run (End)" disabled>⇥</button>
+        <button id="st-next" type="button" aria-label="Next scoring run" data-tooltip="Next scoring run (→)" disabled>→</button>
+        <button id="st-last" type="button" aria-label="Last scoring run" data-tooltip="Last scoring run (End)" disabled>⇥</button>
       </div>
     </div>
     <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in the chart. Δ compares ranks with the preceding run. Changed scores briefly tint green for improvement or red for regression.</p>
@@ -568,17 +588,9 @@ footer b { color: var(--ink); font-weight: 600; }
       <li>When the judge cannot score a fork, that run carries the fork's last good numbers.</li>
     </ul>
   </footer>
-  <footer id="phase-two-notes" hidden>
-    <ul>
-      <li><b>Composite</b> is correctness × maintainability / 100, out of 100.</li>
-      <li><b>Correctness</b> gives 25 points each to Base NetHack parity, Livesnap portable state, Undo/Redo, and Extension parity.</li>
-      <li><b>Maintainability</b> combines Delta Efficiency and Diff Readability, out of 100. Provisional scores use the judge’s assumed or carried readability result until the revision is evaluated.</li>
-      <li>Scores are the judge’s published values. A dash means no score is available; pending and ineligible evaluations appear in the Status column. Phase two has no public/held-out pool split.</li>
-      <li>See the <a href="https://mazesofmenace.ai/phase-two/">phase-two rules</a> and <a href="https://mazesofmenace.ai/leaderboard/phase2/">official phase-two leaderboard</a>.</li>
-    </ul>
-  </footer>
   <p class="credit">Made with <span class="heart" role="img" aria-label="love">&#10084;&#65039;</span> by <a href="https://vtjeng.com">Vincent Tjeng</a></p>
 </main>
+<div id="help-tooltip" class="help-tooltip" role="tooltip" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
@@ -639,7 +651,13 @@ footer b { color: var(--ink); font-weight: 600; }
     composite: 'Composite', correctness: 'Correctness', maintainability: 'Maintainability',
     base: 'Base', livesnap: 'Livesnap', undo: 'Undo/Redo', extension: 'Extension',
   };
-  const PHASE_TWO_COMPONENTS = new Set(['base', 'livesnap', 'undo', 'extension']);
+  const PHASE_TWO_COMPONENT_HELP = {
+    base: 'Base NetHack parity · 25 points. Match the updated reference NetHack, including its upstream changes and contest bug fixes, screen for screen.',
+    livesnap: 'Livesnap portable state · 25 points. Save and restore the complete game state in the specified JSON format at a command boundary, including maps, monsters, objects, the hero, random number generators, and extension state.',
+    undo: 'Undo/Redo · 25 points. Roll back or redo up to 100 moves at command boundaries, fast enough for interactive play, with an option to disable undo and a conduct for playing without it.',
+    extension: 'Extension parity · 25 points. Implement the JavaScript extension API so the supplied Quendor module runs faithfully on the port.',
+  };
+  const PHASE_TWO_COMPONENTS = new Set(Object.keys(PHASE_TWO_COMPONENT_HELP));
   for (const [key, title] of Object.entries(PHASE_TWO_LABELS)) {
     METRICS[key] = { title, col: key, phase: '2', pooled: false,
       fmt: (v) => v.toFixed(2), domain: [0, PHASE_TWO_COMPONENTS.has(key) ? 25 : 100],
@@ -1267,7 +1285,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const canFit = highlightedExtent() != null;
     $('fit-highlighted').disabled = false;
     $('fit-highlighted').setAttribute('aria-disabled', String(!canFit));
-    $('fit-highlighted').title = canFit ? '' : 'Highlight a team with values in this window to fit the Y-axis.';
+    $('fit-highlighted').dataset.tooltip = canFit ? '' : 'Highlight a team with values in this window to fit the Y-axis.';
     $('reset-y').disabled = false;
     $('reset-y').setAttribute('aria-disabled', String(!state.yRange));
     const yStatus = state.yRange ? '· fixed' : '· automatic';
@@ -1724,7 +1742,7 @@ footer b { color: var(--ink); font-weight: 600; }
     { col: 'sessions', metric: 'sessions', label: 'Sessions' },
     { col: 'anim', metric: 'anim', label: 'Anim' },
   ];
-  const PHASE_TWO_SHORT_LABELS = { composite: 'Comp.', maintainability: 'Maint.', correctness: 'Total', livesnap: 'Live', undo: 'Undo', extension: 'Ext.' };
+  const PHASE_TWO_SHORT_LABELS = { composite: 'Comp.', maintainability: 'Maint.', correctness: 'Corr.', livesnap: 'Live', undo: 'Undo', extension: 'Ext.' };
   // Keep the correctness total beside its four components, after the overall scores.
   const PHASE_TWO_GROUPS = ['composite', 'maintainability', 'correctness', ...PHASE_TWO_COMPONENTS]
     .map(key => ({ col: key, metric: key, label: PHASE_TWO_SHORT_LABELS[key] ?? PHASE_TWO_LABELS[key] }));
@@ -1787,7 +1805,7 @@ footer b { color: var(--ink); font-weight: 600; }
       const el = document.createElement('th');
       el.scope = scope;
       if (cls) el.className = cls;
-      if (title) el.title = title;
+      if (title) el.dataset.tooltip = title;
       if (rowspan) el.rowSpan = rowspan;
       if (colspan) el.colSpan = colspan;
       const span = document.createElement('span');
@@ -1799,7 +1817,7 @@ footer b { color: var(--ink); font-weight: 600; }
         btn.type = 'button';
         btn.className = 'sort';
         btn.dataset.key = sortAs;
-        btn.title = title ?? `Sort by ${label}`;
+        btn.dataset.tooltip = title ?? `Sort by ${label}`;
         btn.addEventListener('click', () => setSort(sortAs));
         btn.append(span);
         if (denom != null) {
@@ -1831,19 +1849,22 @@ footer b { color: var(--ink); font-weight: 600; }
         const component = PHASE_TWO_COMPONENTS.has(g.col);
         const total = g.col === 'correctness';
         const header = th(g.label, {
-          cls: 'num' + (!component ? ' gstart' : ' correctness-part') + (total ? ' correctness-total' : ''),
+          cls: 'num' + (!component ? ' gstart' : ' correctness-part'),
           sortAs: `${g.col}-${pools[0]}`, denom: groupMax(snap, g, pools[0]),
-          rowspan: component || total ? undefined : rs,
           title: `Sort by ${PHASE_TWO_LABELS[g.col]}`,
         });
         header.querySelector('button').setAttribute('aria-label', `Sort by ${PHASE_TWO_LABELS[g.col]}`);
-        if (total) {
-          top.append(th(`Correctness = ${PHASE_TWO_GROUPS.filter(g => PHASE_TWO_COMPONENTS.has(g.col)).map(g => g.label).join(' + ')}`, {
+        if (g.col === 'composite') {
+          top.append(th('C×M/100', { cls: 'num gstart score-formula', title: 'Composite = correctness (C) × maintainability (M) / 100. C and M are both out of 100.' }));
+        } else if (g.col === 'maintainability') {
+          top.append(th('M', { cls: 'num gstart score-formula', title: 'M = maintainability, out of 100. Combines Delta Efficiency and Diff Readability.' }));
+        } else if (total) {
+          top.append(th(`C = ${PHASE_TWO_GROUPS.filter(g => PHASE_TWO_COMPONENTS.has(g.col)).map(g => g.label).join(' + ')}`, {
             cls: 'group gstart correctness-sum', scope: 'colgroup', colspan: 1 + PHASE_TWO_COMPONENTS.size,
-            title: 'Correctness is the sum of Base NetHack parity, Livesnap portable state, Undo/Redo, and Extension parity.',
+            title: 'C = correctness, out of 100: the sum of four components worth 25 points each.',
           }));
         }
-        (component || total ? sub : top).append(header);
+        sub.append(header);
       }
       top.append(th('Status', { rowspan: rs, cls: 'gstart' }));
     } else {
@@ -1931,8 +1952,8 @@ footer b { color: var(--ink); font-weight: 600; }
       if (blocked) {
         const why = `The chart has ${MAX_HIGHLIGHT} distinct line colours, so at most ${MAX_HIGHLIGHT} teams can be highlighted at once. Remove a highlighted team (click its row or its chip above the chart) to add this one.`;
         key.setAttribute('aria-disabled', 'true');
-        key.title = why;
-        tr.title = why;
+        key.dataset.tooltip = why;
+        tr.dataset.tooltip = why;
         tr.classList.add('is-blocked');
       }
       const dot = document.createElement('span');
@@ -1948,7 +1969,7 @@ footer b { color: var(--ink); font-weight: 600; }
       const deltaLabel = v == null ? 'Unranked in this sort order' : idx === 0 ? 'No preceding scoring run'
         : previousRank == null ? 'Unranked in the preceding run' : delta === 0 ? 'Rank unchanged since the preceding run'
         : `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta)} ${Math.abs(delta) === 1 ? 'place' : 'places'} since the preceding run`;
-      deltaTd.title = deltaLabel;
+      deltaTd.dataset.tooltip = deltaLabel;
       deltaTd.setAttribute('aria-label', deltaLabel);
       const teamTd = cell(null, 'team');
       // Each team name links to the fork the judge scores.
@@ -1957,7 +1978,7 @@ footer b { color: var(--ink); font-weight: 600; }
         a.href = `https://github.com/${r.fork}`;
         a.target = '_blank';
         a.rel = 'noopener';
-        a.title = `${r.fork} on GitHub`;
+        a.dataset.tooltip = `${r.fork} on GitHub`;
         a.textContent = r.team;
         teamTd.append(a);
       } else {
@@ -1984,7 +2005,7 @@ footer b { color: var(--ink); font-weight: 600; }
               && metric.fmt(Number(previous)) !== td.textContent) {
             const direction = v > Number(previous) ? 'increase' : 'decrease';
             const improved = metric.lowerIsBetter ? v < Number(previous) : v > Number(previous);
-            td.title = `Score ${direction}: ${metric.fmt(Number(previous))} → ${metric.fmt(v)}`;
+            td.dataset.tooltip = `Score ${direction}: ${metric.fmt(Number(previous))} → ${metric.fmt(v)}`;
             if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
               td.animate([
                 { backgroundColor: `color-mix(in srgb, var(--${improved ? 'good' : 'bad'}) 18%, var(--bg))` },
@@ -1993,10 +2014,9 @@ footer b { color: var(--ink); font-weight: 600; }
             }
           }
           const max = groupMax(snap, g, pool);
-          if (max && v != null && !Number.isNaN(v)) td.title = (td.title ? td.title + '\n' : '') + `${fmtInt(v)} ${state.phase === '1' && state.display === 'remaining' ? 'remaining ' : ''}of ${fmtInt(max)} (${fmtPct((v / max) * 100)})`;
+          if (max && v != null && !Number.isNaN(v)) td.dataset.tooltip = (td.dataset.tooltip ? td.dataset.tooltip + '\n' : '') + `${fmtInt(v)} ${state.phase === '1' && state.display === 'remaining' ? 'remaining ' : ''}of ${fmtInt(max)} (${fmtPct((v / max) * 100)})`;
           if (state.phase === '2' && PHASE_TWO_COMPONENTS.has(g.col)) td.classList.add('correctness-part');
           else if (k === 0) td.classList.add('gstart');
-          if (state.phase === '2' && g.col === 'correctness') td.classList.add('correctness-total');
         });
       }
       if (state.phase === '2') {
@@ -2004,7 +2024,7 @@ footer b { color: var(--ink); font-weight: 600; }
           : r.rank_eligible ? 'Current' : r.correctness_status === 'ineligible' ? 'Ineligible' : 'Pending';
         const td = cell(({ Provisional: 'Prov.', Ineligible: 'Inelig.', Pending: 'Pend.' })[status] ?? status, 'gstart');
         td.setAttribute('aria-label', status);
-        td.title = `Correctness: ${r.correctness_status ?? 'pending'}; maintainability: ${r.maintainability_status ?? 'pending'}; readability: ${r.readability_status ?? 'pending'}`;
+        td.dataset.tooltip = `Correctness: ${r.correctness_status ?? 'pending'}; maintainability: ${r.maintainability_status ?? 'pending'}; readability: ${r.readability_status ?? 'pending'}`;
       } else {
         cell(r.speed_startup_ms == null ? '—'
           : `${Math.round(r.speed_startup_ms)} + ${(r.speed_per_move_ms ?? 0).toFixed(2)}`, sortCls('speed') + ' gstart speed');
@@ -2017,7 +2037,7 @@ footer b { color: var(--ink); font-weight: 600; }
           icon.setAttribute('aria-hidden', 'true');
           icon.textContent = r.playable ? '✓' : '✕';
           span.append(icon, document.createTextNode(r.playable ? 'yes' : 'no'));
-          if (!r.playable && r.not_playable_reason) span.title = `Reason: ${r.not_playable_reason}`;
+          if (!r.playable && r.not_playable_reason) span.dataset.tooltip = `Reason: ${r.not_playable_reason}`;
           playTd.append(span);
         } else {
           playTd.textContent = '—';
@@ -2055,10 +2075,9 @@ footer b { color: var(--ink); font-weight: 600; }
     document.querySelector('.card').hidden = empty;
     $('standings').hidden = empty;
     document.querySelectorAll('input[name="phase"]').forEach(el => { el.checked = el.value === state.phase; });
+    $('phase-note').hidden = state.phase === '2' && !empty;
     if (empty) { view = null; $('phase-note').textContent = `Phase ${state.phase === '2' ? 'two' : 'one'} · no scoring runs published yet.`; return; }
-    $('phase-note').textContent = state.phase === '2'
-      ? 'Phase two · composite = correctness × maintainability / 100. Provisional scores await readability evaluation.'
-      : 'Phase one · public and held-out session scores.';
+    $('phase-note').textContent = 'Phase one · public and held-out session scores.';
     computeView();
     renderFilters();
     renderLegend();
@@ -2097,7 +2116,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const playing = playbackTimer != null;
     const label = playing ? 'Pause scoring runs' : 'Play scoring runs';
     const play = $('st-play');
-    play.title = label;
+    play.dataset.tooltip = label;
     play.setAttribute('aria-label', label);
     play.setAttribute('aria-pressed', String(playing));
     play.setAttribute('aria-disabled', String(!view || view.visible.length < 2));
@@ -2249,6 +2268,7 @@ footer b { color: var(--ink); font-weight: 600; }
     $('topbar').dataset.phase = phase;
     $('phase-one-notes').hidden = phase === '2';
     $('phase-two-notes').hidden = phase !== '2';
+    $('help-tooltip').hidden = true;
     document.querySelectorAll('input[name="metric"]').forEach(input => {
       input.closest('label').hidden = (METRICS[input.value].phase ?? '1') !== phase;
     });
@@ -2267,7 +2287,73 @@ footer b { color: var(--ink); font-weight: 600; }
     commit();
   }
 
+  function wireHelpTooltips() {
+    const bubble = $('help-tooltip');
+    let hovered = null;
+    let focused = null;
+    let anchor = null;
+    const trigger = node => node instanceof Element ? node.closest('[data-tooltip]') : null;
+    function hide() {
+      if (anchor) {
+        const ids = (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(id => id && id !== bubble.id);
+        if (ids.length) anchor.setAttribute('aria-describedby', ids.join(' '));
+        else anchor.removeAttribute('aria-describedby');
+      }
+      anchor = null;
+      bubble.hidden = true;
+    }
+    function show(element) {
+      hide();
+      if (!element?.isConnected || !element.dataset.tooltip) return;
+      const rect = element.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return;
+      anchor = element;
+      bubble.textContent = element.dataset.tooltip;
+      bubble.hidden = false;
+      const ids = new Set((element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
+      ids.add(bubble.id);
+      element.setAttribute('aria-describedby', [...ids].join(' '));
+      const width = bubble.offsetWidth;
+      const height = bubble.offsetHeight;
+      // Keep the bubble inside the viewport, above the trigger when needed.
+      bubble.style.left = `${Math.max(12, Math.min(innerWidth - width - 12, rect.left + (rect.width - width) / 2))}px`;
+      bubble.style.top = `${Math.max(12, rect.bottom + height + 8 <= innerHeight ? rect.bottom + 8 : rect.top - height - 8)}px`;
+    }
+    document.addEventListener('pointerover', event => {
+      if (bubble.contains(event.target)) return;
+      hovered = trigger(event.target);
+      show(hovered ?? focused);
+    });
+    document.addEventListener('pointerout', event => {
+      if (bubble.contains(event.relatedTarget)) return;
+      const next = trigger(event.relatedTarget);
+      if (next === hovered && next) return;
+      hovered = next;
+      show(hovered ?? focused);
+    });
+    document.addEventListener('focusin', event => { focused = trigger(event.target); show(focused ?? hovered); });
+    document.addEventListener('focusout', () => { focused = null; show(hovered); });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { hovered = null; focused = null; hide(); }
+    });
+    // Touch taps explicitly open help; a tap elsewhere dismisses it.
+    document.addEventListener('click', event => {
+      const button = event.target.closest('.component-help');
+      if (button) show(button);
+      else if (!bubble.contains(event.target)) { hovered = null; focused = null; hide(); }
+    });
+    window.addEventListener('scroll', () => {
+      if (anchor && anchor === focused) show(focused);
+      else hide();
+    }, true);
+    window.addEventListener('resize', hide);
+    // A rerender can remove a hovered cell without a pointerout event.
+    new MutationObserver(() => { if (anchor && !anchor.isConnected) hide(); })
+      .observe($('tbody'), { childList: true, subtree: true });
+  }
+
   function wire() {
+    wireHelpTooltips();
     document.querySelectorAll('.opts input').forEach((el) => {
       el.addEventListener('change', () => {
         stopPlayback();
@@ -2432,6 +2518,13 @@ footer b { color: var(--ink); font-weight: 600; }
       const span = document.createElement('span'); span.textContent = title;
       label.append(input, span); $('metric-options').append(label);
     }
+    [...PHASE_TWO_COMPONENTS].forEach((key, i) => {
+      if (i) $('component-help').append(document.createTextNode(i === PHASE_TWO_COMPONENTS.size - 1 ? ', and ' : ', '));
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'component-help'; button.dataset.component = key;
+      button.textContent = PHASE_TWO_LABELS[key]; button.dataset.tooltip = PHASE_TWO_COMPONENT_HELP[key];
+      $('component-help').append(button);
+    });
     const params = new URLSearchParams(location.search);
     const linkedPhase = URL_KEYS.some(key => params.has(key));
     let savedPhase;

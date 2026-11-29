@@ -70,7 +70,7 @@ const shown = page => page.locator('#st-time').textContent();
     assert.notEqual(middle, latest);
     const tints = await page.locator('#tbody').evaluate(el => el.getAnimations({ subtree: true })
       .filter(a => a.effect.target.matches('td[data-score]'))
-      .map(a => ({ team: a.effect.target.closest('tr').dataset.team, metric: a.effect.target.dataset.score, title: a.effect.target.title })));
+      .map(a => ({ team: a.effect.target.closest('tr').dataset.team, metric: a.effect.target.dataset.score, title: a.effect.target.dataset.tooltip })));
     assert.equal(tints.filter(t => t.team === 'Stable' && t.title.startsWith('Score increase')).length, 4, 'all four improving metrics tint without a rank change');
     assert.equal(tints.filter(t => t.team === 'Beta').length, 0, 'unchanged values stay neutral');
     assert.ok(tints.some(t => t.team === 'Alpha' && t.title.startsWith('Score decrease')), 'falling points receive the decrease cue');
@@ -89,7 +89,7 @@ const shown = page => page.locator('#st-time').textContent();
     assert.equal(await prev.evaluate(el => el === document.activeElement), true);
     await next.click();
     assert.equal(await shown(page), latest, 'pointer controls reach the same run in both directions');
-    assert.ok((await page.locator('#tbody tr[data-team="Stable"] [data-score="points-combined"]').getAttribute('title')).startsWith('Score decrease'), 'reversing the step reverses the tint');
+    assert.ok((await page.locator('#tbody tr[data-team="Stable"] [data-score="points-combined"]').getAttribute('data-tooltip')).startsWith('Score decrease'), 'reversing the step reverses the tint');
     await settled(page);
     await next.click({ force: true });
     assert.equal(await shown(page), latest, 'clicking an unavailable direction does nothing');
