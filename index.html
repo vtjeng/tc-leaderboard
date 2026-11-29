@@ -372,6 +372,10 @@ th[aria-sort="ascending"] .sort .col-label::after { content: "\2009\25B4"; }
 .phase-two-table :is(th, td).rank-delta { width: 3ch; min-width: 3ch; }
 .phase-two-table td.rank { width: auto; }
 .correctness-part { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+thead th.score-formula { text-align: center; }
+.score-formula var, .correctness-sum var { font-family: var(--font-body); font-synthesis: none; padding-inline: 0.08em; }
+.improvement { color: color-mix(in srgb, var(--good) 70%, var(--ink)); }
+.regression { color: color-mix(in srgb, var(--bad) 70%, var(--ink)); }
 .score-formula .col-label, .correctness-sum .col-label { letter-spacing: 0; text-transform: none; color: var(--ink-2); }
 thead th.group { text-align: center; padding-bottom: 0.3rem; }
 td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
@@ -590,7 +594,7 @@ footer b { color: var(--ink); font-weight: 600; }
         <button id="st-last" type="button" aria-label="Last scoring run" data-tooltip="Last scoring run (End)" disabled>⇥</button>
       </div>
     </div>
-    <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in the chart. Δ compares ranks with the preceding run. Changed scores briefly tint green for improvement or red for regression.</p>
+    <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in the chart. Δ compares ranks with the preceding run. Changed scores briefly tint <span class="improvement">green</span> for improvement or <span class="regression">red</span> for regression.</p>
     <div class="table-scroll">
       <table id="table">
         <thead id="thead"></thead>
@@ -1856,7 +1860,7 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function renderHead(pools, key, snap) {
-    const th = (label, { cls = '', sortAs, scope = 'col', rowspan, colspan, sr, title, denom } = {}) => {
+    const th = (label, { cls = '', sortAs, scope = 'col', rowspan, colspan, sr, title, denom, math = false } = {}) => {
       const el = document.createElement('th');
       el.scope = scope;
       if (cls) el.className = cls;
@@ -1865,7 +1869,15 @@ footer b { color: var(--ink); font-weight: 600; }
       if (colspan) el.colSpan = colspan;
       const span = document.createElement('span');
       span.className = sr ? 'sr-only' : 'col-label';
-      span.textContent = label;
+      if (math) {
+        for (const part of label.split(/\b([CM])\b/g)) {
+          if (part === 'C' || part === 'M') {
+            const variable = document.createElement('var');
+            variable.textContent = part;
+            span.append(variable);
+          } else span.append(document.createTextNode(part));
+        }
+      } else span.textContent = label;
       if (sortAs) {
         if (sortAs === key) el.setAttribute('aria-sort', state.sort.dir === 'asc' ? 'ascending' : 'descending');
         const btn = document.createElement('button');
@@ -1910,12 +1922,12 @@ footer b { color: var(--ink); font-weight: 600; }
         });
         header.querySelector('button').setAttribute('aria-label', `Sort by ${PHASE_TWO_LABELS[g.col]}`);
         if (g.col === 'composite') {
-          top.append(th('C×M/100', { cls: 'num gstart score-formula', title: 'Composite = correctness (C) × maintainability (M) / 100. C and M are both out of 100.' }));
+          top.append(th('C×M/100', { cls: 'num gstart score-formula', math: true, title: 'Composite = correctness (C) × maintainability (M) / 100. C and M are both out of 100.' }));
         } else if (g.col === 'maintainability') {
-          top.append(th('M', { cls: 'num gstart score-formula', title: 'M = maintainability, out of 100. Combines Delta Efficiency and Diff Readability.' }));
+          top.append(th('M', { cls: 'num gstart score-formula', math: true, title: 'M = maintainability, out of 100. Combines Delta Efficiency and Diff Readability.' }));
         } else if (total) {
           top.append(th(`C = ${PHASE_TWO_GROUPS.filter(g => PHASE_TWO_COMPONENTS.has(g.col)).map(g => g.label).join(' + ')}`, {
-            cls: 'group gstart correctness-sum', scope: 'colgroup', colspan: 1 + PHASE_TWO_COMPONENTS.size,
+            cls: 'group gstart correctness-sum', math: true, scope: 'colgroup', colspan: 1 + PHASE_TWO_COMPONENTS.size,
             title: 'C = correctness, out of 100: the sum of four components worth 25 points each.',
           }));
         }
