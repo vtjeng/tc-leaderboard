@@ -131,7 +131,8 @@ h1 {
 .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
 .controls .opts { flex-wrap: wrap; }
 .metric-options-frame { display: grid; min-width: 0; }
-.metric-options-frame > .opts { grid-area: 1 / 1; align-content: start; }
+/* The shared frame reserves layout space; each visible outline fits its buttons. */
+.metric-options-frame > .opts { grid-area: 1 / 1; justify-self: start; align-self: start; max-width: 100%; align-content: start; }
 .phase-options[aria-hidden="true"] { visibility: hidden; }
 .seg { display: grid; gap: 0.35rem; min-width: 0; }
 .seg-label, .col-label {

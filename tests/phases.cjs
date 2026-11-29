@@ -68,12 +68,14 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
       await page.evaluate(() => scrollTo(0, 0));
       await page.evaluate(() => document.fonts.ready);
       const graphPosition = await page.locator('#svg').boundingBox();
+      const yAxisPosition = await page.locator('#l-y-axis').boundingBox();
       const phasePosition = await page.locator('label:has(#phase-two)').boundingBox();
       await choose(page, '#phase-one');
       assert.deepEqual(await page.locator('label:has(#phase-two)').boundingBox(), phasePosition);
       // Half a CSS pixel permits subpixel rounding while catching a shifted row.
       assert.ok(Math.abs((await page.locator('#svg').boundingBox()).y - graphPosition.y) <= 0.5);
       assert.equal(await page.locator('#phase-two-notes').evaluate(el => el.inert), true);
+      assert.deepEqual(await page.locator('#l-y-axis').boundingBox(), yAxisPosition);
       await choose(page, '#phase-two');
       assert.deepEqual(await page.locator('label:has(#phase-two)').boundingBox(), phasePosition);
       // Tablet and desktop should show every column; phones retain native scrolling.
