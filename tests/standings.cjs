@@ -130,7 +130,13 @@ const settled = page => page.waitForFunction(() => document.querySelector('#tbod
     await fixture.locator('#svg').focus();
     // Leave room below the table: a departing entrant shortens the document,
     // and the browser must clamp scroll positions beyond its new bottom.
-    await fixture.evaluate(() => window.scrollTo(0, document.querySelector('.standings').offsetTop - innerHeight / 3));
+    await fixture.evaluate(() => document.fonts.ready);
+    await fixture.evaluate(() => {
+      const rowHeight = Math.ceil(Math.max(...[...document.querySelectorAll('#tbody tr')].map(row => row.getBoundingClientRect().height)));
+      const bottom = document.documentElement.scrollHeight - innerHeight;
+      // Reserve the departing entrant's height below the viewport before testing scroll retention.
+      window.scrollTo(0, Math.max(0, Math.min(document.querySelector('.standings').offsetTop - innerHeight / 3, bottom - rowHeight)));
+    });
     const scroll = await fixture.evaluate(() => scrollY);
     await fixture.keyboard.press('ArrowLeft');
     assert.equal(await fixture.evaluate(() => scrollY), scroll, 'keyboard stepping preserves scroll');

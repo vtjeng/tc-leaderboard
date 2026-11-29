@@ -521,16 +521,17 @@ footer b { color: var(--ink); font-weight: 600; }
       </div>
       <div class="seg" role="group" aria-labelledby="l-y-axis">
         <span class="seg-label" id="l-y-axis">Y-axis <span id="y-status" role="status">· automatic</span></span>
+        <p id="y-hint" class="sr-only">Fit the highlighted teams in the current window, then hold that scale as you move through time. Fit again to update it. Reset Y-axis, or changing the metric or pool, restores automatic scaling.</p>
         <div class="y-actions">
-          <button type="button" id="fit-highlighted" aria-describedby="y-hint" disabled>Fit highlighted</button>
-          <button type="button" id="reset-y" disabled>Reset Y-axis</button>
+          <button type="button" id="fit-highlighted" aria-describedby="y-hint" data-tooltip-title="Fit highlighted" disabled>Fit highlighted</button>
+          <button type="button" id="reset-y" data-tooltip-title="Reset Y-axis" data-tooltip="Restore automatic scaling for the current metric and pool." disabled>Reset Y-axis</button>
         </div>
       </div>
       <div class="seg seg-range">
         <label class="seg-label" for="range">Range</label>
         <div class="range-row">
           <span class="select-wrap">
-            <button type="button" class="range-btn" id="range" aria-haspopup="true" aria-expanded="false" aria-controls="range-pop" aria-describedby="range-end" disabled>Last 30 days</button>
+            <button type="button" class="range-btn" id="range" data-tooltip-title="Date range" data-tooltip="A window ending at the latest run follows new data. Drag it back, or set a fixed end in this menu, to hold it in place." aria-haspopup="true" aria-expanded="false" aria-controls="range-pop" aria-describedby="range-end" disabled>Last 30 days</button>
             <span class="sr-only" id="range-end"></span>
             <div class="range-pop" id="range-pop" hidden>
               <fieldset class="range-group">
@@ -567,13 +568,9 @@ footer b { color: var(--ink); font-weight: 600; }
       <svg id="mini" role="img" aria-label="Overview of the full history. Drag the window to move it, drag its edges to resize it, or drag elsewhere to draw a new one."></svg>
     </div>
     <ul class="hint">
-      <li>Hover or tap the chart to read values.</li>
-      <li id="y-hint">Fit highlighted fixes the Y-axis to this window’s highlighted values. Move through time at that scale; fit again or reset as needed. Changing the metric or pool resets it.</li>
-      <li>Click a grey line to highlight that team; to remove a team, use the &times; on its label above the chart or click its row in the table.</li>
-      <li>Click or tap anywhere else on the chart to show the standings at that run; with the chart focused, the arrow keys step between runs.</li>
-      <li>In the overview strip, drag the window to move it, drag its grips to resize it, or drag anywhere else to draw a new one.</li>
-      <li>A window that reaches the latest run is live and follows new runs; drag it back, or fix its end in the range menu, and it stays where you leave it.</li>
-      <li>The standings show the window's last run; a run you pick stays until you pick the last run again or press Escape.</li>
+      <li>Hover for values; click or tap for standings. With the chart focused, ←/→ steps through runs; Esc returns to the window’s last run.</li>
+      <li>Click a grey line or table row to highlight a team; use its row or &times; to remove it.</li>
+      <li>Drag the overview window to move it, its edges to resize, or empty space to select a new range.</li>
     </ul>
   </section>
 
@@ -1321,7 +1318,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const canFit = highlightedExtent() != null;
     $('fit-highlighted').disabled = false;
     $('fit-highlighted').setAttribute('aria-disabled', String(!canFit));
-    $('fit-highlighted').dataset.tooltip = canFit ? '' : 'Highlight a team with values in this window to fit the Y-axis.';
+    $('fit-highlighted').dataset.tooltip = canFit ? $('y-hint').textContent : 'Highlight a team with values in this window to fit the Y-axis.';
     $('reset-y').disabled = false;
     $('reset-y').setAttribute('aria-disabled', String(!state.yRange));
     const yStatus = state.yRange ? '· fixed' : '· automatic';
