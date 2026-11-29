@@ -495,7 +495,7 @@ footer b { color: var(--ink); font-weight: 600; }
       <ul id="phase-two-notes" class="phase-summary" aria-hidden="true" inert>
         <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
         <li><b>Correctness (<var>C</var>)</b> gives 25 points each to <span id="component-help"></span>. Hover, focus, or tap a component to learn what it measures.</li>
-        <li><b>Maintainability (<var>M</var>)</b> combines Delta Efficiency and Diff Readability. Provisional scores use assumed or carried readability until the revision is evaluated.</li>
+        <li><b>Maintainability (<var>M</var>)</b> combines <button type="button" class="term-help" data-definition="delta-efficiency">Delta Efficiency</button> and <button type="button" class="term-help" data-definition="diff-readability">Diff Readability</button>. Provisional scores use assumed or carried readability until the revision is evaluated.</li>
         <li>A dash means no score is available yet. See the <a href="https://mazesofmenace.ai/phase-two/">rules</a> and <a href="https://mazesofmenace.ai/leaderboard/phase2/">official leaderboard</a>.</li>
       </ul>
     </div>
@@ -695,6 +695,8 @@ footer b { color: var(--ink); font-weight: 600; }
     playable: { title: 'Playable', text: 'The build loads in headless Chromium without errors and stays under the judge’s time limit per move. This browser check does not affect the official points ranking.' },
     composite: { title: 'Composite', text: 'Correctness (C) × maintainability (M) / 100. All three scores are out of 100; higher is better. This is the phase-two ranking score. A dash means no score is available yet.' },
     correctness: { title: 'Correctness (C)', text: 'The sum of Base NetHack parity, Livesnap portable state, Undo/Redo, and Extension parity. Each component is worth 25 points, giving a maximum of 100.' },
+    'delta-efficiency': { title: 'Delta Efficiency', text: 'Up to 50 points for keeping additions since your phase-one submission small. The judge counts added bytes in the normalized source diff; deletions cost nothing. Up to 256 KiB earns all 50 points, with lower scores for larger additions.' },
+    'diff-readability': { title: 'Diff Readability', text: 'Up to 50 points for how easily a code-reading agent can answer questions about your Livesnap, Undo, and Extension changes within a limited budget. Measured weekly. Until a revision has its own result, the judge uses the team’s latest result under the current kit, or assumes 25/50 if none exists.' },
     maintainability: { title: 'Maintainability (M)', text: 'Combines Delta Efficiency and Diff Readability, out of 100. Provisional scores use assumed or carried readability until the revision is evaluated. It scales correctness in the composite score.' },
     ...PHASE_TWO_COMPONENT_HELP,
   };

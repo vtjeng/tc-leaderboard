@@ -32,6 +32,16 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
       await page.keyboard.press('Escape');
       assert.equal(await bubble.isVisible(), false);
     }
+    // Both halves of maintainability expose their own 50-point definitions.
+    for (const key of ['delta-efficiency', 'diff-readability']) {
+      const term = page.locator(`[data-definition="${key}"]`);
+      await term.hover();
+      assert.equal(await bubble.locator('strong').textContent(), await term.getAttribute('data-tooltip-title'));
+      assert.match(await bubble.textContent(), /50 points/);
+      await term.focus();
+      assert.ok((await term.getAttribute('aria-describedby')).includes('help-tooltip'));
+      await page.keyboard.press('Escape');
+    }
     // Every metric in each phase exposes its definition without changing the selection.
     for (const phase of ['2', '1']) {
       await page.locator(`label:has(#phase-${phase === '1' ? 'one' : 'two'})`).click();
@@ -91,6 +101,9 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     assert.ok(box.x >= 0 && box.x + box.width <= 390); // The tooltip stays inside the phone viewport.
     await touch.locator('h1').tap();
     assert.equal(await touchBubble.isVisible(), false);
+    await touch.locator('[data-definition="diff-readability"]').tap();
+    assert.equal(await touchBubble.locator('strong').textContent(), 'Diff Readability');
+    assert.match(await touchBubble.textContent(), /Measured weekly/);
     await touch.locator('label:has(#phase-one)').tap();
     await touch.locator('#phase-one-summary [data-definition="playable"]').tap();
     assert.match(await touchBubble.textContent(), /Chromium/);
