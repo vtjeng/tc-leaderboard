@@ -20,6 +20,9 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     assert.equal(await page.locator('#pool-seg').isVisible(), false);
     assert.equal(await page.locator('#display-seg').isVisible(), false);
     assert.equal(await page.locator('#tbody tr').first().getAttribute('data-team'), 'vtjeng');
+    // Both phases have four introductory rows, and inactive content is inert.
+    assert.equal(await page.locator('#phase-one-summary > li').count(), 4);
+    assert.equal(await page.locator('#phase-two-notes > li').count(), 4);
     const sumHeader = page.locator('#thead th[scope="colgroup"]');
     assert.equal(await sumHeader.textContent(), 'C = Base + Live + Undo + Ext.');
     // The total and four terms share one column group.
@@ -63,9 +66,14 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       // Compare control positions at the same scroll position in both phases.
       await page.evaluate(() => scrollTo(0, 0));
+      await page.evaluate(() => document.fonts.ready);
+      const graphPosition = await page.locator('#svg').boundingBox();
       const phasePosition = await page.locator('label:has(#phase-two)').boundingBox();
       await choose(page, '#phase-one');
       assert.deepEqual(await page.locator('label:has(#phase-two)').boundingBox(), phasePosition);
+      // Half a CSS pixel permits subpixel rounding while catching a shifted row.
+      assert.ok(Math.abs((await page.locator('#svg').boundingBox()).y - graphPosition.y) <= 0.5);
+      assert.equal(await page.locator('#phase-two-notes').evaluate(el => el.inert), true);
       await choose(page, '#phase-two');
       assert.deepEqual(await page.locator('label:has(#phase-two)').boundingBox(), phasePosition);
       // Tablet and desktop should show every column; phones retain native scrolling.

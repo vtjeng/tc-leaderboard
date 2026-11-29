@@ -11,7 +11,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;500&family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=VT323&display=swap">
+<link rel="preload" href="fonts/atkinson-hyperlegible-next-italic-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("fonts/atkinson-hyperlegible-next-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* Layout: one column read top-down: the filter row, one chart card, then the
    standings table that the chart scrubs. */
 :root {
@@ -120,6 +130,9 @@ h1 {
 }
 .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
 .controls .opts { flex-wrap: wrap; }
+.metric-options-frame { display: grid; min-width: 0; }
+.metric-options-frame > .opts { grid-area: 1 / 1; align-content: start; }
+.phase-options[aria-hidden="true"] { visibility: hidden; }
 .seg { display: grid; gap: 0.35rem; min-width: 0; }
 .seg-label, .col-label {
   font: 500 var(--step--2)/1 var(--font-data);
@@ -409,7 +422,13 @@ tbody tr.is-blocked { cursor: not-allowed; }
 .play.no .icon { color: var(--bad); }
 
 [hidden] { display: none !important; }
-.phase-notes { color: var(--ink-2); font-size: var(--step--1); }
+.phase-notes { display: grid; color: var(--ink-2); font-size: var(--step--1); }
+/* Give italic variables room beside parentheses, including in fallback fonts. */
+.phase-notes var { padding-inline: 0.08em; font-synthesis: none; }
+.help-tooltip strong { display: block; font-weight: 600; margin-bottom: 0.2rem; }
+/* Both four-row summaries size the same area; only the active one is visible. */
+.phase-summary { grid-area: 1 / 1; align-self: start; min-width: 0; }
+.phase-summary[aria-hidden="true"] { visibility: hidden; }
 .phase-notes ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
 .component-help {
   appearance: none; border: 0; border-bottom: 1px dotted var(--ink-2); border-radius: 0;
@@ -465,8 +484,14 @@ footer b { color: var(--ink); font-weight: 600; }
   </div>
   <header>
     <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> for both contest phases.</p>
-    <div id="phase-two-notes" class="phase-notes" hidden>
-      <ul>
+    <div class="phase-notes" id="scoring-notes">
+      <ul id="phase-one-summary" class="phase-summary">
+        <li><b>Points</b> count screens that match the original C game exactly, one point per recorded step.</li>
+        <li><b>PRNG</b> is the share of matching random-number calls; Combined weights each pool by its maximum points.</li>
+        <li><b>Sessions</b> count games matched end to end; <b>Anim</b> counts matched animation frames.</li>
+        <li><b>Pool</b> applies to chart and table: Combined adds the 44 public and 44 held-out sessions.</li>
+      </ul>
+      <ul id="phase-two-notes" class="phase-summary" aria-hidden="true" inert>
         <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
         <li><b>Correctness (<var>C</var>)</b> gives 25 points each to <span id="component-help"></span>. Hover, focus, or tap a component to learn what it measures.</li>
         <li><b>Maintainability (<var>M</var>)</b> combines Delta Efficiency and Diff Readability. Provisional scores use assumed or carried readability until the revision is evaluated.</li>
@@ -481,13 +506,16 @@ footer b { color: var(--ink); font-weight: 600; }
     <div class="controls">
       <div class="seg" role="radiogroup" aria-labelledby="l-metric">
         <span class="seg-label" id="l-metric">Metric</span>
-        <div class="opts" id="metric-options">
+        <div class="metric-options-frame">
+        <div class="opts phase-options" id="metric-options">
           <label><input type="radio" disabled name="metric" id="metric-points" value="points"><span>Points</span></label>
           <label><input type="radio" disabled name="metric" id="metric-prng" value="prng"><span>PRNG</span></label>
           <label><input type="radio" disabled name="metric" id="metric-sessions" value="sessions"><span>Sessions</span></label>
           <label><input type="radio" disabled name="metric" id="metric-anim" value="anim"><span>Anim</span></label>
           <label><input type="radio" disabled name="metric" id="metric-startup" value="startup"><span>Startup</span></label>
           <label><input type="radio" disabled name="metric" id="metric-permove" value="permove"><span>Per move</span></label>
+        </div>
+        <div class="opts phase-options" id="phase-two-metric-options" aria-hidden="true" inert></div>
         </div>
       </div>
       <div class="seg" role="group" aria-labelledby="l-y-axis">
@@ -576,11 +604,7 @@ footer b { color: var(--ink); font-weight: 600; }
   <footer id="phase-one-notes">
     <ul>
       <li><b>Show</b> switches Points, PRNG, Sessions, and Anim between matched and remaining values in the chart and table. Fewer remaining is better.</li>
-      <li><b>Points</b> count matched 80&times;24 screens: one point per recorded step where the port's render matches C exactly. The leaderboard's <b>Screen</b> percentage is points as a share of the maximum shown under the column header; hover a Points cell to see it.</li>
-      <li><b>PRNG</b> is the share of matched random-number calls. Combined weights each pool by its maximum points, as on the leaderboard.</li>
-      <li><b>Sessions</b> counts sessions matched end to end.</li>
-      <li><b>Pool</b> applies to the whole page. Combined sums the 44 public and 44 held-out sessions, as the leaderboard ranks them; Public or Held-out shows just that pool in the chart and table.</li>
-      <li><b>Anim</b> counts matched animation frames.</li>
+      <li><b>Screen</b> is points as a share of the maximum shown under the column header; hover a Points cell to see it. Each screen is 80&times;24 characters.</li>
       <li><b>Startup</b> and <b>Per move</b> are the two terms of the judge's linear speed fit, startup_ms + per_move_ms &times; moves, which is not split by pool. The table's Speed column shows both.</li>
       <li><b>Playable</b> is the judge's browser check: the build loads in headless Chromium without errors and stays under the judge's time limit per move.</li>
       <li>The official leaderboard ranks teams by points; Anim, Startup, Per move and Playable are shown there for information only. This page's default order matches it (combined points), but you can sort the table by any column.</li>
@@ -652,10 +676,10 @@ footer b { color: var(--ink); font-weight: 600; }
     base: 'Base', livesnap: 'Livesnap', undo: 'Undo/Redo', extension: 'Extension',
   };
   const PHASE_TWO_COMPONENT_HELP = {
-    base: 'Base NetHack parity · 25 points. Match the updated reference NetHack, including its upstream changes and contest bug fixes, screen for screen.',
-    livesnap: 'Livesnap portable state · 25 points. Save and restore the complete game state in the specified JSON format at a command boundary, including maps, monsters, objects, the hero, random number generators, and extension state.',
-    undo: 'Undo/Redo · 25 points. Roll back or redo up to 100 moves at command boundaries, fast enough for interactive play, with an option to disable undo and a conduct for playing without it.',
-    extension: 'Extension parity · 25 points. Implement the JavaScript extension API so the supplied Quendor module runs faithfully on the port.',
+    base: { title: 'Base NetHack parity', text: '25 points. Match the updated reference NetHack, including its upstream changes and contest bug fixes, screen for screen.' },
+    livesnap: { title: 'Livesnap portable state', text: '25 points. Save and restore the complete game state in the specified JSON format at a command boundary, including maps, monsters, objects, the hero, random number generators, and extension state.' },
+    undo: { title: 'Undo/Redo', text: '25 points. Roll back or redo up to 100 moves at command boundaries, fast enough for interactive play, with an option to disable undo and a conduct for playing without it.' },
+    extension: { title: 'Extension parity', text: '25 points. Implement the JavaScript extension API so the supplied Quendor module runs faithfully on the port.' },
   };
   const PHASE_TWO_COMPONENTS = new Set(Object.keys(PHASE_TWO_COMPONENT_HELP));
   for (const [key, title] of Object.entries(PHASE_TWO_LABELS)) {
@@ -2075,9 +2099,8 @@ footer b { color: var(--ink); font-weight: 600; }
     document.querySelector('.card').hidden = empty;
     $('standings').hidden = empty;
     document.querySelectorAll('input[name="phase"]').forEach(el => { el.checked = el.value === state.phase; });
-    $('phase-note').hidden = state.phase === '2' && !empty;
+    $('phase-note').hidden = !empty;
     if (empty) { view = null; $('phase-note').textContent = `Phase ${state.phase === '2' ? 'two' : 'one'} · no scoring runs published yet.`; return; }
-    $('phase-note').textContent = 'Phase one · public and held-out session scores.';
     computeView();
     renderFilters();
     renderLegend();
@@ -2267,11 +2290,15 @@ footer b { color: var(--ink); font-weight: 600; }
     DEFAULTS = phase === '2' ? PHASE_TWO_DEFAULTS : PHASE_ONE_DEFAULTS;
     $('topbar').dataset.phase = phase;
     $('phase-one-notes').hidden = phase === '2';
-    $('phase-two-notes').hidden = phase !== '2';
+    for (const [id, active] of [['phase-one-summary', phase === '1'], ['phase-two-notes', phase === '2']]) {
+      $(id).setAttribute('aria-hidden', String(!active));
+      $(id).inert = !active;
+    }
     $('help-tooltip').hidden = true;
-    document.querySelectorAll('input[name="metric"]').forEach(input => {
-      input.closest('label').hidden = (METRICS[input.value].phase ?? '1') !== phase;
-    });
+    for (const [id, active] of [['metric-options', phase === '1'], ['phase-two-metric-options', phase === '2']]) {
+      $(id).setAttribute('aria-hidden', String(!active));
+      $(id).inert = !active;
+    }
 
   }
 
@@ -2308,7 +2335,13 @@ footer b { color: var(--ink); font-weight: 600; }
       const rect = element.getBoundingClientRect();
       if (rect.bottom < 0 || rect.top > innerHeight || rect.right < 0 || rect.left > innerWidth) return;
       anchor = element;
-      bubble.textContent = element.dataset.tooltip;
+      bubble.replaceChildren();
+      if (element.dataset.tooltipTitle) {
+        const term = document.createElement('strong');
+        term.textContent = element.dataset.tooltipTitle;
+        bubble.append(term);
+      }
+      bubble.append(document.createTextNode(element.dataset.tooltip));
       bubble.hidden = false;
       const ids = new Set((element.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean));
       ids.add(bubble.id);
@@ -2516,13 +2549,15 @@ footer b { color: var(--ink); font-weight: 600; }
       const input = document.createElement('input');
       input.type = 'radio'; input.name = 'metric'; input.value = key; input.disabled = true;
       const span = document.createElement('span'); span.textContent = title;
-      label.append(input, span); $('metric-options').append(label);
+      label.append(input, span); $('phase-two-metric-options').append(label);
     }
     [...PHASE_TWO_COMPONENTS].forEach((key, i) => {
       if (i) $('component-help').append(document.createTextNode(i === PHASE_TWO_COMPONENTS.size - 1 ? ', and ' : ', '));
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'component-help'; button.dataset.component = key;
-      button.textContent = PHASE_TWO_LABELS[key]; button.dataset.tooltip = PHASE_TWO_COMPONENT_HELP[key];
+      button.textContent = PHASE_TWO_LABELS[key];
+      button.dataset.tooltipTitle = PHASE_TWO_COMPONENT_HELP[key].title;
+      button.dataset.tooltip = PHASE_TWO_COMPONENT_HELP[key].text;
       $('component-help').append(button);
     });
     const params = new URLSearchParams(location.search);

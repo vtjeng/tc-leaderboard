@@ -189,3 +189,12 @@ mapping and the distinction between zero, missing, and provisional scores.
 `tests/tooltips.cjs` checks the composite formula, introductory component help,
 immediate tooltips with mouse, keyboard and touch, dismissal, viewport bounds,
 and tablet table width. Run it with the same server and `NODE_PATH`.
+
+The italic Atkinson Hyperlegible Next face used for scoring variables is bundled
+in `fonts/` and preloaded. It is the Latin WOFF2 variable font (weights 400–700)
+from Google Fonts, with its SIL Open Font License in `fonts/OFL.txt`. The other
+font faces retain their existing Google Fonts stylesheet.
+
+Each phase has four introductory scoring rows. Both summaries and metric-control
+groups share their layout space, so changing phase preserves the chart's vertical
+position. The remaining phase-one explanations stay below the table.

@@ -4,3 +4,6 @@
 !data/
 !data/leaderboard.csv
 !data/phase-two.csv
+!fonts/
+!fonts/atkinson-hyperlegible-next-italic-latin.woff2
+!fonts/OFL.txt

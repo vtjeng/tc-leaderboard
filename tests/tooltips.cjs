@@ -20,6 +20,8 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
       await button.hover();
       assert.equal(await bubble.isVisible(), true);
       assert.match(await bubble.textContent(), /25 points/);
+      assert.equal(await bubble.locator('strong').textContent(), await button.getAttribute('data-tooltip-title'));
+      assert.ok(await bubble.locator('strong').evaluate(el => Number(getComputedStyle(el).fontWeight) > Number(getComputedStyle(el.parentElement).fontWeight)));
       // A synthetic pointer event checks same-event visibility, without an auto-wait masking a delay.
       assert.equal(await button.evaluate(el => {
         el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
