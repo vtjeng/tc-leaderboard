@@ -30,6 +30,8 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     assert.equal(await page.locator('#mini').innerHTML(), overview, 'fit leaves the overview unchanged');
     const fittedTicks = await ticks(page);
     const beforePan = await page.locator('#chart-sub').textContent();
+    // The phase controls and explanation can put the overview below the fold.
+    await page.locator('#mini').scrollIntoViewIfNeeded();
     const selection = await page.locator('#mini .selection').boundingBox();
     // Drag by a quarter of the overview width, well past the click threshold.
     const mini = await page.locator('#mini').boundingBox();

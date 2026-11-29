@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Rebuild data/leaderboard.csv from the full history of the Teleport leaderboard.
+"""Rebuild both Teleport leaderboard histories from the judge's commits.
 
 The leaderboard at https://mazesofmenace.ai/leaderboard/ renders
 leaderboard/data.json from the davidbau/mazesofmenace repository, which the
 contest judge commits to roughly every six hours. Every commit to that file is
-one snapshot. This script makes a throwaway blobless clone, fetches every
+one snapshot. Phase two publishes leaderboard/phase2/data.json instead.
+This script makes a throwaway blobless clone, fetches every
 version of data.json in one request, and writes one CSV row per
 (snapshot, team). It keeps no state between runs, so a missed run loses nothing.
 """
@@ -19,6 +20,7 @@ from pathlib import Path
 UPSTREAM = "https://github.com/davidbau/mazesofmenace"
 DATA_PATH = "leaderboard/data.json"
 GRANDFATHERED_PATH = "leaderboard/grandfathered.json"
+PHASE_TWO_PATH = "leaderboard/phase2/data.json"
 OUT = Path(__file__).resolve().parent / "data" / "leaderboard.csv"
 
 # Same order and fallback as resolveCategory() in the leaderboard page.
@@ -103,6 +105,43 @@ def team_rows(snapshot, commit, grandfathered):
         yield {k: cell(v) for k, v in row.items()}
 
 
+PHASE_TWO_COMPONENTS = ("base", "livesnap", "undo", "extension")
+PHASE_TWO_COLUMNS = [
+    "snapshot_ts", "commit", "team", "fork", "revision", "maximum_score",
+    "composite", "rank_eligible", "correctness", "correctness_status",
+    "maintainability", "maintainability_status", "code_delta", "weighted_delta_bytes",
+    "readability", "readability_status", "diff_readability_points",
+] + [f"{component}_{field}" for component in PHASE_TWO_COMPONENTS
+     for field in ("points", "max_points", "passing", "cases", "status")]
+
+
+def phase_two_rows(snapshot, commit, grandfathered):
+    for team in snapshot.get("teams") or []:
+        correctness = team.get("correctness") or {}
+        maintainability = team.get("maintainability") or {}
+        delta = team.get("codeDelta") or {}
+        readability = team.get("readability") or {}
+        row = {
+            "snapshot_ts": snapshot.get("generatedAt"), "commit": commit[:12],
+            "team": team.get("owner"), "fork": team.get("repository"),
+            "revision": team.get("commit"), "maximum_score": snapshot.get("maximumScore"),
+            "composite": team.get("composite"), "rank_eligible": team.get("rankEligible"),
+            "correctness": correctness.get("score"), "correctness_status": correctness.get("status"),
+            "maintainability": maintainability.get("score"),
+            "maintainability_status": maintainability.get("status"),
+            "code_delta": delta.get("rawPoints"), "weighted_delta_bytes": delta.get("weightedDeltaBytes"),
+            "readability": readability.get("score"), "readability_status": readability.get("status"),
+            "diff_readability_points": maintainability.get("diffReadabilityPoints"),
+        }
+        for component in correctness.get("components") or []:
+            if component["id"] not in PHASE_TWO_COMPONENTS:
+                continue
+            for field, key in (("points", "pointsEarned"), ("max_points", "points"),
+                               ("passing", "passing"), ("cases", "cases"), ("status", "status")):
+                row[f"{component['id']}_{field}"] = component.get(key)
+        yield {k: cell(v) for k, v in row.items()}
+
+
 def read_blobs(repo, specs):
     """Yield the contents of each `<commit>:<path>` spec, or None if absent."""
     proc = subprocess.Popen(
@@ -124,6 +163,47 @@ def read_blobs(repo, specs):
     proc.wait()
 
 
+def rebuild(repo, data_path, out, columns, row_builder, timestamp):
+    commits = git(repo, "log", "--reverse", "--format=%H", "--", data_path).decode().split()
+    # A blobless clone fetches each missing blob in its own request when it
+    # is read; asking for all of them up front takes one request instead.
+    blobs = set(
+        git(repo, "rev-parse", *(f"{c}:{data_path}" for c in commits)).decode().split()
+    )
+    for line in git(
+        repo, "log", "--raw", "--no-abbrev", "--format=", "--", GRANDFATHERED_PATH
+    ).decode().splitlines():
+        blobs.add(line.split()[3])
+    blobs.discard("0" * 40)
+    git(
+        repo,
+        "-c", "fetch.negotiationAlgorithm=noop",
+        "fetch", "-q", "--no-tags", "--no-write-fetch-head",
+        "--filter=blob:none", "--stdin", "origin",
+        stdin="\n".join(sorted(blobs)).encode(),
+    )
+
+    specs = [s for c in commits for s in (f"{c}:{data_path}", f"{c}:{GRANDFATHERED_PATH}")]
+    contents = read_blobs(repo, specs)
+    # Keyed by snapshot timestamp: when two commits carry the same
+    # snapshot, the later commit wins.
+    snapshots = {}
+    for commit in commits:
+        snapshot = json.loads(next(contents))
+        grandfathered_raw = next(contents)
+        grandfathered = json.loads(grandfathered_raw) if grandfathered_raw else {}
+        snapshots[snapshot.get(timestamp)] = list(row_builder(snapshot, commit, grandfathered))
+
+    rows = [row for team_rows_ in snapshots.values() for row in team_rows_]
+    rows.sort(key=lambda r: (r["snapshot_ts"], r["team"].lower()))
+    out.parent.mkdir(exist_ok=True)
+    with out.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=columns, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"{len(snapshots)} snapshots, {len(rows)} rows -> {out}", file=sys.stderr)
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         repo = f"{tmp}/upstream.git"
@@ -131,44 +211,9 @@ def main():
             ["git", "clone", "-q", "--bare", "--filter=blob:none", UPSTREAM, repo],
             check=True,
         )
-        commits = git(repo, "log", "--reverse", "--format=%H", "--", DATA_PATH).decode().split()
-        # A blobless clone fetches each missing blob in its own request when it
-        # is read; asking for all of them up front takes one request instead.
-        blobs = set(
-            git(repo, "rev-parse", *(f"{c}:{DATA_PATH}" for c in commits)).decode().split()
-        )
-        for line in git(
-            repo, "log", "--raw", "--no-abbrev", "--format=", "--", GRANDFATHERED_PATH
-        ).decode().splitlines():
-            blobs.add(line.split()[3])
-        blobs.discard("0" * 40)
-        git(
-            repo,
-            "-c", "fetch.negotiationAlgorithm=noop",
-            "fetch", "-q", "--no-tags", "--no-write-fetch-head",
-            "--filter=blob:none", "--stdin", "origin",
-            stdin="\n".join(sorted(blobs)).encode(),
-        )
-
-        specs = [s for c in commits for s in (f"{c}:{DATA_PATH}", f"{c}:{GRANDFATHERED_PATH}")]
-        contents = read_blobs(repo, specs)
-        # Keyed by snapshot timestamp: when two commits carry the same
-        # snapshot, the later commit wins.
-        snapshots = {}
-        for commit in commits:
-            snapshot = json.loads(next(contents))
-            grandfathered_raw = next(contents)
-            grandfathered = json.loads(grandfathered_raw) if grandfathered_raw else {}
-            snapshots[snapshot.get("timestamp")] = list(team_rows(snapshot, commit, grandfathered))
-
-    rows = [row for team_rows_ in snapshots.values() for row in team_rows_]
-    rows.sort(key=lambda r: (r["snapshot_ts"], r["team"].lower()))
-    OUT.parent.mkdir(exist_ok=True)
-    with OUT.open("w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
-    print(f"{len(snapshots)} snapshots, {len(rows)} rows -> {OUT}", file=sys.stderr)
+        rebuild(repo, DATA_PATH, OUT, COLUMNS, team_rows, "timestamp")
+        rebuild(repo, PHASE_TWO_PATH, OUT.with_name("phase-two.csv"),
+                PHASE_TWO_COLUMNS, phase_two_rows, "generatedAt")
 
 
 if __name__ == "__main__":

@@ -21,6 +21,13 @@ blobless clone of the upstream repository and fetches every version of
 `data.json` in one request. It keeps no state between runs, so a missed run
 loses no data. A full rebuild took 11 seconds on 2026-09-29.
 
+`data/phase-two.csv` separately tracks every version of
+`leaderboard/phase2/data.json`, using `generatedAt` as the scoring-run timestamp.
+It stores composite, correctness, maintainability, Delta Efficiency, readability,
+and the four correctness components, including evaluation statuses. Missing scores
+stay empty; provisional scores retain the values published by the judge. The same
+refresh job rebuilds and commits both CSVs.
+
 The CSV stores the fields the leaderboard computes its columns from:
 
 - `snapshot_ts` is the run's `timestamp`; `commit` is the upstream commit.
@@ -54,7 +61,7 @@ so even a hard refresh does not guarantee an immediate update after a commit.
 Cloudflare Workers Builds deploys the page to
 <https://tc-leaderboard.vtjeng.com/> on pushes to `main` (`wrangler.toml`). To
 skip CSV-only deployments, configure the Cloudflare Git integration's build
-watch paths to include `*` and exclude `data/leaderboard.csv`. The Worker serves
+watch paths to include `*` and exclude `data/*.csv`. The Worker serves
 only the files `.assetsignore` allows, so a new file the page loads must be
 added there.
 To view it locally, serve this folder over HTTP and open
@@ -93,6 +100,13 @@ the address bar, so a copied link reproduces the view:
 - `metric`, `pool` (`combined`, `public`, `holdout`), `sort` (a table column:
   `team`, `speed`, `playable` or a score and pool such as `points-public`) and
   `dir` (`asc` or `desc`).
+
+- `phase`: `1` (default) or `2`. Phase two uses composite, correctness,
+  maintainability, Base, Livesnap, Undo/Redo, and Extension metrics. Its table
+  retains sorting, highlights, rank changes, and run navigation. The pool and
+  Matched/Remaining controls apply to phase one only. Switching phases retains
+  each phase's settings during the visit; copied links and saved views include
+  the selected phase.
 
 `teams` is always present; the other parameters are left out at their
 defaults, and `dir` when it is the column's usual direction. A link with parameters sets the whole view; only a bare link, such as
@@ -163,3 +177,10 @@ selections and focus, and recovery after a failed refresh.
 fitted bounds, weighted pools, sorting, score tints, missing values, tiny
 remainders, saved views, shared links, keyboard controls, and responsive
 layouts with an intercepted CSV.
+
+`tests/phases.cjs` checks phase switching against the served histories, including
+phase-specific settings, shared links, keyboard controls, pending scores, and
+responsive layouts. Run it with the same server and `NODE_PATH` as the other checks.
+
+`python3 -m unittest discover -s tests -p import_data.py` checks phase-two field
+mapping and the distinction between zero, missing, and provisional scores.

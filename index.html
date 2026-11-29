@@ -398,6 +398,7 @@ tbody tr.is-blocked { cursor: not-allowed; }
 .play.ok .icon { color: var(--good); }
 .play.no .icon { color: var(--bad); }
 
+[hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 footer { color: var(--ink-2); font-size: var(--step--1); }
 footer ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
@@ -414,6 +415,13 @@ footer b { color: var(--ink); font-weight: 600; }
   <div class="sentinel" id="top-sentinel"></div>
   <div class="topbar" id="topbar">
     <h1>Teleport Leaderboard</h1>
+    <div class="seg" role="radiogroup" aria-labelledby="l-phase">
+      <span class="seg-label" id="l-phase">Phase</span>
+      <div class="opts">
+        <label><input type="radio" disabled name="phase" value="1" id="phase-one"><span>One</span></label>
+        <label><input type="radio" disabled name="phase" value="2" id="phase-two"><span>Two</span></label>
+      </div>
+    </div>
     <div class="seg" role="radiogroup" aria-labelledby="l-pool" id="pool-seg">
       <span class="seg-label" id="l-pool">Pool</span>
       <div class="opts">
@@ -431,7 +439,8 @@ footer b { color: var(--ink); font-weight: 600; }
     </div>
   </div>
   <header>
-    <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> since May 5, 2026.</p>
+    <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> for both contest phases.</p>
+    <p class="sub" id="phase-note" role="status"></p>
     <p class="updated">Latest scoring run: <time id="latest-run">loading&hellip;</time></p>
   </header>
 
@@ -439,7 +448,7 @@ footer b { color: var(--ink); font-weight: 600; }
     <div class="controls">
       <div class="seg" role="radiogroup" aria-labelledby="l-metric">
         <span class="seg-label" id="l-metric">Metric</span>
-        <div class="opts">
+        <div class="opts" id="metric-options">
           <label><input type="radio" disabled name="metric" id="metric-points" value="points"><span>Points</span></label>
           <label><input type="radio" disabled name="metric" id="metric-prng" value="prng"><span>PRNG</span></label>
           <label><input type="radio" disabled name="metric" id="metric-sessions" value="sessions"><span>Sessions</span></label>
@@ -531,7 +540,7 @@ footer b { color: var(--ink); font-weight: 600; }
     </div>
   </section>
 
-  <footer>
+  <footer id="phase-one-notes">
     <ul>
       <li><b>Show</b> switches Points, PRNG, Sessions, and Anim between matched and remaining values in the chart and table. Fewer remaining is better.</li>
       <li><b>Points</b> count matched 80&times;24 screens: one point per recorded step where the port's render matches C exactly. The leaderboard's <b>Screen</b> percentage is points as a share of the maximum shown under the column header; hover a Points cell to see it.</li>
@@ -544,6 +553,15 @@ footer b { color: var(--ink); font-weight: 600; }
       <li>The official leaderboard ranks teams by points; Anim, Startup, Per move and Playable are shown there for information only. This page's default order matches it (combined points), but you can sort the table by any column.</li>
       <li>The chart starts at the judge's <a href="https://github.com/davidbau/mazesofmenace/blob/ab5732da9dfdb991cfdaaefc6198751b689b0114/leaderboard/index.html#L532-L542">scoring-rule change on May 5, 2026, 23:55 UTC</a>, as the leaderboard's own sparkline does. The two earlier scoring schemes produced point totals that are not comparable.</li>
       <li>When the judge cannot score a fork, that run carries the fork's last good numbers.</li>
+    </ul>
+  </footer>
+  <footer id="phase-two-notes" hidden>
+    <ul>
+      <li><b>Composite</b> is correctness × maintainability / 100, out of 100.</li>
+      <li><b>Correctness</b> gives 25 points each to Base NetHack parity, Livesnap portable state, Undo/Redo, and Extension parity.</li>
+      <li><b>Maintainability</b> combines Delta Efficiency and Diff Readability, out of 100. Provisional scores use the judge’s assumed or carried readability result until the revision is evaluated.</li>
+      <li>Scores are the judge’s published values. A dash means no score is available; pending and ineligible evaluations appear in the Status column. Phase two has no public/held-out pool split.</li>
+      <li>See the <a href="https://mazesofmenace.ai/phase-two/">phase-two rules</a> and <a href="https://mazesofmenace.ai/leaderboard/phase2/">official phase-two leaderboard</a>.</li>
     </ul>
   </footer>
   <p class="credit">Made with <span class="heart" role="img" aria-label="love">&#10084;&#65039;</span> by <a href="https://vtjeng.com">Vincent Tjeng</a></p>
@@ -603,12 +621,24 @@ footer b { color: var(--ink); font-weight: 600; }
     startup: { title: 'Startup time', col: 'speed', pooled: false, lowerIsBetter: true, fmt: (v) => fmtInt(Math.round(v)) + ' ms', tick: (v) => fmtInt(v), value: (r) => r.speed_startup_ms },
     permove: { title: 'Time per move', col: 'speed', pooled: false, lowerIsBetter: true, fmt: (v) => v.toFixed(2) + ' ms', tick: (v) => v.toFixed(1), value: (r) => r.speed_per_move_ms },
   };
+  const PHASE_TWO_LABELS = {
+    composite: 'Composite', correctness: 'Correctness', maintainability: 'Maintainability',
+    base: 'Base', livesnap: 'Livesnap', undo: 'Undo/Redo', extension: 'Extension',
+  };
+  const PHASE_TWO_COMPONENTS = new Set(['base', 'livesnap', 'undo', 'extension']);
+  for (const [key, title] of Object.entries(PHASE_TWO_LABELS)) {
+    METRICS[key] = { title, col: key, phase: '2', pooled: false,
+      fmt: (v) => v.toFixed(2), domain: [0, PHASE_TWO_COMPONENTS.has(key) ? 25 : 100],
+      value: (r) => key === 'composite' && r.rank_eligible === false ? null
+        : r[PHASE_TWO_COMPONENTS.has(key) ? `${key}_points` : key],
+    };
+  }
   function metricMax(metric, r, pool) {
     return typeof metric.max === 'number' ? metric.max : metric.max ? pooled(r, pool, metric.max) : null;
   }
   function displayMetric(key) {
     const metric = METRICS[key];
-    if (!metric.max || state.display !== 'remaining') return metric;
+    if (state.phase === '2' || !metric.max || state.display !== 'remaining') return metric;
     return {
       ...metric, title: metric.remainingTitle, lowerIsBetter: true,
       // Do not display a small nonzero remainder as a perfect zero.
@@ -690,8 +720,12 @@ footer b { color: var(--ink); font-weight: 600; }
   // The pinned run need not be inside it.
   // sort is the standings table's own order, independent of the chart metric:
   // key is 'team', 'speed', 'playable' or '<group>-<pool>' (e.g. 'prng-held').
-  const DEFAULTS = { duration: DEFAULT_DURATION, end: null, metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
-  const state = { ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Map(), pinned: null, yRange: null };
+  const PHASE_ONE_DEFAULTS = { duration: DEFAULT_DURATION, end: null, metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
+  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
+  let DEFAULTS = PHASE_ONE_DEFAULTS;
+  const phaseViews = new Map();
+  let phaseRuns = { '1': [], '2': [] };
+  const state = { phase: '1', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Map(), pinned: null, yRange: null };
 
   // Object.hasOwn needs Safari 15.4.
   const hasOwn = (obj, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
@@ -721,7 +755,7 @@ footer b { color: var(--ink); font-weight: 600; }
         && saved.window[1] >= first && saved.window[0] <= last) {
       setDraggedWindow(...saved.window); // snapped, and live if it reached the latest run
     }
-    if (hasOwn(METRICS, saved.metric)) state.metric = saved.metric;
+    if (hasOwn(METRICS, saved.metric) && (METRICS[saved.metric].phase ?? '1') === state.phase) state.metric = saved.metric;
     if (hasOwn(POOL_TEXT, saved.pool)) state.pool = saved.pool;
     if (saved.display === 'matched' || saved.display === 'remaining') state.display = saved.display;
     if (Array.isArray(saved.yRange) && saved.yRange.length === 2
@@ -800,7 +834,7 @@ footer b { color: var(--ink); font-weight: 600; }
     // Before the data loads there is no view to save; saving the empty state
     // would replace the reader's saved teams. Mid-drag the window is not
     // settled; finishing the drag commits.
-    if (!view) return;
+    if (document.body.classList.contains('loading')) return;
     if (drag) {
       commitAfterDrag = true;
       return;
@@ -816,7 +850,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // keeping their own saved view until then.
   let lastForm = null;
   const savedForm = () => JSON.stringify({
-    v: STORE_VERSION, duration: state.duration, end: state.end, metric: state.metric, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
+    v: STORE_VERSION, phase: state.phase, duration: state.duration, end: state.end, metric: state.metric, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
   });
   function save() {
     const form = savedForm();
@@ -849,7 +883,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // add to a shared link (utm_source, fbclid, from=...); those are kept as
   // they are. A value of ours that makes no sense falls back to its default.
   // Opening a link does not overwrite the saved view; the next change does.
-  const URL_KEYS = ['as_of', 'duration', 'utc_end', 'teams', 'metric', 'pool', 'sort', 'dir', 'y_range', 'display'];
+  const URL_KEYS = ['phase', 'as_of', 'duration', 'utc_end', 'teams', 'metric', 'pool', 'sort', 'dir', 'y_range', 'display'];
   // Rounded up: a run at 13:45:39 is written 13:46, at or after it.
   const isoMinute = (ms) => new Date(ceilMinute(ms)).toISOString().slice(0, 16) + 'Z';
   // Date.parse reads a date-time without a zone as local time, but links are
@@ -942,8 +976,8 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function flushUrl() {
-    if (!view) return;
     const ours = new Map();
+    if (state.phase === '2') ours.set('phase', '2');
     const put = (k, v) => ours.set(k, v);
     // A frozen window's own pin is written as its end, which names the same
     // run here and stays the window's in data with a later run before the end.
@@ -1099,7 +1133,7 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function renderFilters() {
-    for (const name of ['metric', 'pool', 'display']) {
+    for (const name of ['phase', 'metric', 'pool', 'display']) {
       document.querySelectorAll(`input[name="${name}"]`).forEach((el) => { el.checked = el.value === state[name]; });
     }
     // The range menu: the window's duration (a preset, or Custom with a
@@ -1232,7 +1266,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const pinnedAt = pinnedIndex();
     const shownT = +snapshots[pinnedAt ?? snapshots.length - 1].t;
     const outside = !drag && (shownT < +view.t0 || shownT > +view.t1);
-    $('chart-sub').textContent = `${m.pooled ? POOL_TEXT[state.pool][0].toUpperCase() + POOL_TEXT[state.pool].slice(1) : 'Linear speed fit'} · ${fmtDay.format(view.t0)} to ${fmtDay.format(view.t1)}`
+    $('chart-sub').textContent = `${m.pooled ? POOL_TEXT[state.pool][0].toUpperCase() + POOL_TEXT[state.pool].slice(1) : state.phase === '2' ? 'Phase two' : 'Linear speed fit'} · ${fmtDay.format(view.t0)} to ${fmtDay.format(view.t1)}`
       + (outside ? ` · standings at ${fmtTime.format(shownT)}, outside this window` : '');
 
     const W = Math.max(280, chartEl.clientWidth);
@@ -1670,18 +1704,21 @@ footer b { color: var(--ink); font-weight: 600; }
     showHover(nearestIndex(d3.pointer(e, svg.node())[0]));
   }
 
-  const TABLE_GROUPS = [
+  const PHASE_ONE_GROUPS = [
     { col: 'points', metric: 'points', label: 'Points' },
     { col: 'prng', metric: 'prng', label: 'PRNG' },
     { col: 'sessions', metric: 'sessions', label: 'Sessions' },
     { col: 'anim', metric: 'anim', label: 'Anim' },
   ];
+  const PHASE_TWO_GROUPS = Object.entries(PHASE_TWO_LABELS).map(([key, label]) => ({ col: key, metric: key, label }));
+  const tableGroups = () => state.phase === '2' ? PHASE_TWO_GROUPS : PHASE_ONE_GROUPS;
   // Counts are out of a maximum that is the same for every team in a run (the
   // judge scores all forks on the same sessions), so the header states it once
   // and each cell's tooltip gives the share. PRNG is published only as a
   // percentage, with no call counts, so it has no maximum.
   function groupMax(snap, g, pool) {
     const metric = METRICS[g.metric];
+    if (state.phase === '2') return metric.domain[1];
     if (typeof metric.max !== 'string') return null;
     for (const r of snap.byTeam.values()) {
       const v = metricMax(metric, r, pool);
@@ -1693,20 +1730,19 @@ footer b { color: var(--ink); font-weight: 600; }
 
   // Sort keys for the table. Pooled keys follow the Pool switch: with a single
   // pool shown, a key for another pool maps onto the visible one.
-  const GROUP_KEYS = new Set(TABLE_GROUPS.map((g) => g.col));
   const PLAIN_SORT_KEYS = ['team', 'speed', 'playable'];
   // A sort key is a plain column ('team') or '<group>-<pool>' ('prng-held').
   // Returns { group, pool } for a pooled key, {} for a plain one, else null.
   function parseSortKey(key) {
-    if (PLAIN_SORT_KEYS.includes(key)) return {};
+    if (PLAIN_SORT_KEYS.includes(key)) return state.phase === '1' || key === 'team' ? {} : null;
     if (typeof key !== 'string') return null;
     const [group, pool, ...rest] = key.split('-');
-    return !rest.length && GROUP_KEYS.has(group) && hasOwn(POOL_TEXT, pool) ? { group, pool } : null;
+    return !rest.length && tableGroups().some(g => g.col === group) && hasOwn(POOL_TEXT, pool) ? { group, pool } : null;
   }
   function sortKey(pools) {
     const { key } = state.sort;
     const parsed = parseSortKey(key);
-    if (!parsed) return `points-${pools[0]}`;
+    if (!parsed) return DEFAULTS.sort.key;
     return parsed.group && !pools.includes(parsed.pool) ? `${parsed.group}-${pools[0]}` : key;
   }
   function sortValue(r, key) {
@@ -1714,12 +1750,12 @@ footer b { color: var(--ink); font-weight: 600; }
     if (key === 'speed') return r.speed_per_move_ms;
     if (key === 'playable') return r.playable == null ? null : Number(r.playable);
     const { group, pool } = parseSortKey(key);
-    const v = displayMetric(TABLE_GROUPS.find((g) => g.col === group).metric).value(r, pool);
+    const v = displayMetric(tableGroups().find((g) => g.col === group).metric).value(r, pool);
     return v == null || Number.isNaN(v) ? null : v;
   }
   // Fewest remaining leads, just as most matched leads.
   const firstDir = (key, display = state.display) => (key === 'team' || key === 'speed'
-    || (parseSortKey(key)?.group && display === 'remaining') ? 'asc' : 'desc');
+    || (state.phase === '1' && parseSortKey(key)?.group && display === 'remaining') ? 'asc' : 'desc');
   function setSort(key) {
     stopPlayback();
     const current = sortKey([state.pool]);
@@ -1772,7 +1808,7 @@ footer b { color: var(--ink); font-weight: 600; }
       th('Δ', { rowspan: rs, cls: 'num rank-delta', title: 'Rank change since the preceding scoring run' }),
       th('Team', { rowspan: rs, sortAs: 'team' }),
     );
-    for (const g of TABLE_GROUPS) {
+    for (const g of tableGroups()) {
       if (split) {
         top.append(th(g.label, { cls: 'group gstart', scope: 'colgroup', colspan: pools.length }));
         pools.forEach((pool, k) => sub.append(th(POOL_LABEL[pool], {
@@ -1783,7 +1819,8 @@ footer b { color: var(--ink); font-weight: 600; }
         top.append(th(g.label, { cls: 'num gstart' + (g.col === 'prng' ? ' prng' : ''), sortAs: `${g.col}-${pools[0]}`, denom: groupMax(snap, g, pools[0]) }));
       }
     }
-    top.append(
+    if (state.phase === '2') top.append(th('Status'));
+    else top.append(
       th('Speed', { cls: 'num gstart speed', sortAs: 'speed', rowspan: rs, title: 'Sort by ms per move' }),
       th('Playable', { cls: 'gstart', rowspan: rs, sortAs: 'playable' }),
     );
@@ -1806,10 +1843,11 @@ footer b { color: var(--ink); font-weight: 600; }
     const idx = pinnedIndex() ?? snapshots.length - 1;
     const snap = snapshots[idx];
     const tbody = $('tbody');
-    const oldScores = new Map(tbody.dataset.display === state.display ? [...tbody.rows].map(tr => [tr.dataset.team,
+    const oldScores = new Map(tbody.dataset.phase === state.phase && tbody.dataset.display === state.display ? [...tbody.rows].map(tr => [tr.dataset.team,
       new Map([...tr.querySelectorAll('[data-score]')].map(td => [td.dataset.score, td.dataset.value]))]) : []);
     tbody.dataset.display = state.display;
-    $('table').setAttribute('aria-label', `${state.display === 'remaining' ? 'Remaining' : 'Matched'} scores`);
+    tbody.dataset.phase = state.phase;
+    $('table').setAttribute('aria-label', `${state.phase === '2' ? 'Phase two' : state.display === 'remaining' ? 'Remaining' : 'Matched'} scores`);
     // Read the displayed positions before replacing rows. During a quick
     // reversal these include the unfinished animation, so motion continues
     // from where the reader sees the team rather than its last destination.
@@ -1892,7 +1930,7 @@ footer b { color: var(--ink); font-weight: 600; }
         teamTd.append(cat);
       }
       const sortCls = (col) => (col === key ? 'num is-sort' : 'num');
-      for (const g of TABLE_GROUPS) {
+      for (const g of tableGroups()) {
         const metric = displayMetric(g.metric);
         pools.forEach((pool, k) => {
           const v = metric.value(r, pool);
@@ -1915,25 +1953,32 @@ footer b { color: var(--ink); font-weight: 600; }
             }
           }
           const max = groupMax(snap, g, pool);
-          if (max && v != null && !Number.isNaN(v)) td.title = (td.title ? td.title + '\n' : '') + `${fmtInt(v)} ${state.display === 'remaining' ? 'remaining ' : ''}of ${fmtInt(max)} (${fmtPct((v / max) * 100)})`;
+          if (max && v != null && !Number.isNaN(v)) td.title = (td.title ? td.title + '\n' : '') + `${fmtInt(v)} ${state.phase === '1' && state.display === 'remaining' ? 'remaining ' : ''}of ${fmtInt(max)} (${fmtPct((v / max) * 100)})`;
           if (k === 0) td.classList.add('gstart');
         });
       }
-      cell(r.speed_startup_ms == null ? '—'
-        : `${Math.round(r.speed_startup_ms)} + ${(r.speed_per_move_ms ?? 0).toFixed(2)}`, sortCls('speed') + ' gstart speed');
-      const playTd = cell(null, 'gstart');
-      if (r.playable != null) {
-        const span = document.createElement('span');
-        span.className = `play ${r.playable ? 'ok' : 'no'}`;
-        const icon = document.createElement('span');
-        icon.className = 'icon';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = r.playable ? '✓' : '✕';
-        span.append(icon, document.createTextNode(r.playable ? 'yes' : 'no'));
-        if (!r.playable && r.not_playable_reason) span.title = `Reason: ${r.not_playable_reason}`;
-        playTd.append(span);
+      if (state.phase === '2') {
+        const status = r.maintainability_status === 'provisional' ? 'Provisional'
+          : r.rank_eligible ? 'Current' : r.correctness_status === 'ineligible' ? 'Ineligible' : 'Pending';
+        const td = cell(status);
+        td.title = `Correctness: ${r.correctness_status ?? 'pending'}; maintainability: ${r.maintainability_status ?? 'pending'}; readability: ${r.readability_status ?? 'pending'}`;
       } else {
-        playTd.textContent = '—';
+        cell(r.speed_startup_ms == null ? '—'
+          : `${Math.round(r.speed_startup_ms)} + ${(r.speed_per_move_ms ?? 0).toFixed(2)}`, sortCls('speed') + ' gstart speed');
+        const playTd = cell(null, 'gstart');
+        if (r.playable != null) {
+          const span = document.createElement('span');
+          span.className = `play ${r.playable ? 'ok' : 'no'}`;
+          const icon = document.createElement('span');
+          icon.className = 'icon';
+          icon.setAttribute('aria-hidden', 'true');
+          icon.textContent = r.playable ? '✓' : '✕';
+          span.append(icon, document.createTextNode(r.playable ? 'yes' : 'no'));
+          if (!r.playable && r.not_playable_reason) span.title = `Reason: ${r.not_playable_reason}`;
+          playTd.append(span);
+        } else {
+          playTd.textContent = '—';
+        }
       }
       tr.addEventListener('click', (e) => {
         if (e.target.closest('a')) return;
@@ -1963,6 +2008,14 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function renderAll() {
+    const empty = !snapshots.length;
+    document.querySelector('.card').hidden = empty;
+    $('standings').hidden = empty;
+    document.querySelectorAll('input[name="phase"]').forEach(el => { el.checked = el.value === state.phase; });
+    if (empty) { view = null; $('phase-note').textContent = `Phase ${state.phase === '2' ? 'two' : 'one'} · no scoring runs published yet.`; return; }
+    $('phase-note').textContent = state.phase === '2'
+      ? 'Phase two · composite = correctness × maintainability / 100. Provisional scores await readability evaluation.'
+      : 'Phase one · public and held-out session scores.';
     computeView();
     renderFilters();
     renderLegend();
@@ -2147,10 +2200,34 @@ footer b { color: var(--ink); font-weight: 600; }
     });
   }
 
+  function configurePhase(phase) {
+    state.phase = phase;
+    DEFAULTS = phase === '2' ? PHASE_TWO_DEFAULTS : PHASE_ONE_DEFAULTS;
+    for (const id of ['pool-seg', 'display-seg', 'phase-one-notes']) $(id).hidden = phase === '2';
+    $('phase-two-notes').hidden = phase !== '2';
+    document.querySelectorAll('input[name="metric"]').forEach(input => {
+      input.closest('label').hidden = (METRICS[input.value].phase ?? '1') !== phase;
+    });
+
+  }
+
+  function switchPhase(phase) {
+    phaseViews.set(state.phase, { ...state, highlight: new Map(state.highlight) });
+    const highlights = new Map(state.highlight);
+    configurePhase(phase);
+    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, highlight: highlights }, phaseViews.get(phase));
+    setSnapshots(phaseRuns[phase]);
+    hideHover();
+    renderLatestRun();
+    renderAll();
+    commit();
+  }
+
   function wire() {
     document.querySelectorAll('.opts input').forEach((el) => {
       el.addEventListener('change', () => {
         stopPlayback();
+        if (el.name === 'phase') { switchPhase(el.value); return; }
         state[el.name] = el.value;
         if (el.name === 'display') {
           // A representation switch reverses score ordering, not team intent.
@@ -2246,12 +2323,15 @@ footer b { color: var(--ink); font-weight: 600; }
 
   async function loadSnapshots() {
     // Revalidate cached responses so unchanged CSVs need no body download.
-    const rows = await d3.csv(CSV_URL, { cache: 'no-cache' }, d3.autoType);
-    const runs = d3.group(rows.filter((r) => +r.snapshot_ts >= RULES_CUTOFF), (r) => +r.snapshot_ts);
-    return [...runs].sort((a, b) => a[0] - b[0]).map(([t, rs]) => ({
-      t: new Date(t),
-      byTeam: new Map(rs.map((r) => [r.team, r])),
+    const sources = [CSV_URL, CSV_URL.replace('leaderboard.csv', 'phase-two.csv')];
+    const rows = await Promise.all(sources.map(url => d3.csv(url, { cache: 'no-cache' }, d3.autoType)));
+    phaseRuns = Object.fromEntries(rows.map((rs, i) => {
+      const runs = d3.group(rs.filter(r => Number.isFinite(+r.snapshot_ts) && +r.snapshot_ts >= RULES_CUTOFF), r => +r.snapshot_ts);
+      return [String(i + 1), [...runs].sort((a, b) => a[0] - b[0]).map(([t, entries]) => ({
+        t: new Date(t), byTeam: new Map(entries.map(r => [r.team, r])),
+      }))];
     }));
+    return phaseRuns[state.phase];
   }
 
   function setSnapshots(next) {
@@ -2267,6 +2347,7 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function renderLatestRun() {
+    if (!snapshots.length) { $('latest-run').textContent = 'No scoring runs'; $('latest-run').removeAttribute('datetime'); return; }
     const latestT = snapshots[snapshots.length - 1].t;
     const ageH = (Date.now() - latestT) / 3600000;
     const age = ageH < 1 ? 'under an hour ago' : ageH < 48 ? `${Math.round(ageH)} h ago` : `${Math.round(ageH / 24)} days ago`;
@@ -2280,7 +2361,7 @@ footer b { color: var(--ink); font-weight: 600; }
     try {
       const next = await loadSnapshots();
       // (Data waiting on a drag stays unless newer replaces it.)
-      if (+next[next.length - 1].t !== +snapshots[snapshots.length - 1].t) {
+      if (JSON.stringify(next.map(s => [s.t, [...s.byTeam]])) !== JSON.stringify(snapshots.map(s => [s.t, [...s.byTeam]]))) {
         if (drag) {
           // Redrawing the overview would cut a drag short; it waits for the end.
           pendingSnapshots = next;
@@ -2300,10 +2381,22 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   async function main() {
+    for (const [key, title] of Object.entries(PHASE_TWO_LABELS)) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'radio'; input.name = 'metric'; input.value = key; input.disabled = true;
+      const span = document.createElement('span'); span.textContent = title;
+      label.append(input, span); $('metric-options').append(label);
+    }
+    const params = new URLSearchParams(location.search);
+    const linkedPhase = URL_KEYS.some(key => params.has(key));
+    let savedPhase;
+    try { savedPhase = JSON.parse(localStorage.getItem(STORE_KEY) || 'null')?.phase; } catch {}
+    configurePhase((linkedPhase ? params.get('phase') : savedPhase) === '2' ? '2' : '1');
+    Object.assign(state, DEFAULTS, { sort: { ...DEFAULTS.sort } });
     wire();
     try {
       setSnapshots(await loadSnapshots());
-      if (!snapshots.length) throw new Error('no scoring runs since the rules change');
     } catch (err) {
       $('chart-sub').textContent = `Could not load ${CSV_URL} (${err.message}). Serve this folder over HTTP, for example with python3 -m http.server.`;
       document.body.classList.replace('loading', 'load-failed');
@@ -2311,10 +2404,11 @@ footer b { color: var(--ink); font-weight: 600; }
     }
     renderLatestRun();
     const linked = readUrl();
-    const named = linked ? applyLink(linked) : loadSaved();
+    const named = snapshots.length ? (linked ? applyLink(linked) : loadSaved()) : true;
     if (!named) {
       const latest = [...snapshots[snapshots.length - 1].byTeam.values()];
-      latest.sort((a, b) => (pooled(b, 'combined', 'points') ?? 0) - (pooled(a, 'combined', 'points') ?? 0));
+      latest.sort((a, b) => state.phase === '2' ? (b.composite ?? -1) - (a.composite ?? -1)
+        : (pooled(b, 'combined', 'points') ?? 0) - (pooled(a, 'combined', 'points') ?? 0));
       latest.slice(0, DEFAULT_HIGHLIGHT).forEach((r, i) => state.highlight.set(r.team, i + 1));
     }
     // The saved view keeps no pinned run, but a frozen window holds its
