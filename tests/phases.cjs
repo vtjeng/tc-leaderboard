@@ -20,6 +20,10 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     assert.equal(await page.locator('#pool-seg').isVisible(), false);
     assert.equal(await page.locator('#display-seg').isVisible(), false);
     assert.equal(await page.locator('#tbody tr').first().getAttribute('data-team'), 'vtjeng');
+    const sumHeader = page.locator('#thead th[scope="colgroup"]');
+    assert.equal(await sumHeader.textContent(), 'Correctness = Base + Live + Undo + Ext.');
+    // The total and four terms share one column group.
+    assert.equal(await sumHeader.getAttribute('colspan'), '5');
     // Pin the first published run so future data refreshes do not change expectations.
     await page.locator('#range').click();
     await page.locator('label:has(input[name="range"][value="all"])').click();
@@ -29,7 +33,7 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     // These rounded values come from the first published phase-two run.
     const leader = page.locator('#tbody tr[data-team="vtjeng"]');
     assert.equal(await leader.locator('[data-score="composite-combined"]').textContent(), '60.98');
-    assert.match(await leader.textContent(), /Provisional/);
+    assert.equal(await leader.locator('[aria-label="Provisional"]').textContent(), 'Prov.');
     const missing = page.locator('#tbody tr[data-team="asriniva"]');
     assert.equal(await missing.locator('[data-score="composite-combined"]').textContent(), '—');
     assert.equal(await missing.locator('.rank').textContent(), '');
@@ -57,8 +61,15 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     for (const width of [1440, 1024, 768, 390]) {
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      // Compare control positions at the same scroll position in both phases.
+      await page.evaluate(() => scrollTo(0, 0));
+      const phasePosition = await page.locator('label:has(#phase-two)').boundingBox();
       await choose(page, '#phase-one');
+      assert.deepEqual(await page.locator('label:has(#phase-two)').boundingBox(), phasePosition);
       await choose(page, '#phase-two');
+      assert.deepEqual(await page.locator('label:has(#phase-two)').boundingBox(), phasePosition);
+      // Tablet and desktop should show every column; phones retain native scrolling.
+      if (width >= 768) assert.equal(await page.locator('.table-scroll').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     }
     // No runs is an explicit state, and switching back must still work.
     await page.route('**/data/phase-two.csv', route => route.fulfill({ contentType: 'text/csv', body: 'snapshot_ts,team\n' }));

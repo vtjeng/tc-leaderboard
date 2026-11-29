@@ -108,6 +108,9 @@ h1 {
 }
 @media (min-width: 40rem) { .topbar { margin-inline: -2rem; padding-inline: 2rem; } }
 .topbar.is-stuck { border-bottom-color: var(--hairline); box-shadow: 0 6px 12px -10px rgba(0, 0, 0, 0.25); }
+.topbar-right { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.6rem 1.25rem; max-width: 100%; margin-left: auto; }
+/* Retain the controls' footprint so Phase stays put when switching phases. */
+.topbar[data-phase="2"] :is(#pool-seg, #display-seg) { visibility: hidden; }
 .topbar .seg { grid-template-columns: auto auto; align-items: center; gap: 0.6rem; }
 /* Phones: a smaller one-line title leaves room for the global switches. */
 @media (max-width: 39.99rem) {
@@ -347,6 +350,14 @@ th .sort .col-label::after { content: "\2009\25BE"; visibility: hidden; }
 th[aria-sort] .sort .col-label::after { visibility: visible; }
 th[aria-sort="ascending"] .sort .col-label::after { content: "\2009\25B4"; }
 
+/* A shared heading and an unbroken component band show the correctness sum.
+   Compact spacing keeps the full phase-two table visible on smaller desktops. */
+.phase-two-table :is(th, td) { padding-inline: 0.2rem; }
+.phase-two-table :is(th, td).rank-delta { width: 3ch; min-width: 3ch; }
+.phase-two-table td.rank { width: auto; }
+.correctness-part { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.correctness-total { font-weight: 600; }
+.correctness-sum .col-label { letter-spacing: 0; text-transform: none; color: var(--ink-2); }
 thead th.group { text-align: center; padding-bottom: 0.3rem; }
 td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
 /* A vertical rule opens every metric column (Points, PRNG, Sessions, Anim,
@@ -415,26 +426,28 @@ footer b { color: var(--ink); font-weight: 600; }
   <div class="sentinel" id="top-sentinel"></div>
   <div class="topbar" id="topbar">
     <h1>Teleport Leaderboard</h1>
-    <div class="seg" role="radiogroup" aria-labelledby="l-phase">
-      <span class="seg-label" id="l-phase">Phase</span>
-      <div class="opts">
-        <label><input type="radio" disabled name="phase" value="1" id="phase-one"><span>One</span></label>
-        <label><input type="radio" disabled name="phase" value="2" id="phase-two"><span>Two</span></label>
+    <div class="topbar-right">
+      <div class="seg" role="radiogroup" aria-labelledby="l-pool" id="pool-seg">
+        <span class="seg-label" id="l-pool">Pool</span>
+        <div class="opts">
+          <label><input type="radio" disabled name="pool" id="pool-combined" value="combined"><span>Combined</span></label>
+          <label><input type="radio" disabled name="pool" id="pool-pub" value="pub"><span>Public</span></label>
+          <label><input type="radio" disabled name="pool" id="pool-held" value="held"><span>Held-out</span></label>
+        </div>
       </div>
-    </div>
-    <div class="seg" role="radiogroup" aria-labelledby="l-pool" id="pool-seg">
-      <span class="seg-label" id="l-pool">Pool</span>
-      <div class="opts">
-        <label><input type="radio" disabled name="pool" id="pool-combined" value="combined"><span>Combined</span></label>
-        <label><input type="radio" disabled name="pool" id="pool-pub" value="pub"><span>Public</span></label>
-        <label><input type="radio" disabled name="pool" id="pool-held" value="held"><span>Held-out</span></label>
+      <div class="seg" role="radiogroup" aria-labelledby="l-display-seg" id="display-seg">
+        <span class="seg-label" id="l-display-seg">Show</span>
+        <div class="opts">
+          <label><input type="radio" disabled name="display" id="display-matched" value="matched"><span>Matched</span></label>
+          <label><input type="radio" disabled name="display" id="display-remaining" value="remaining"><span>Remaining</span></label>
+        </div>
       </div>
-    </div>
-    <div class="seg" role="radiogroup" aria-labelledby="l-display-seg" id="display-seg">
-      <span class="seg-label" id="l-display-seg">Show</span>
-      <div class="opts">
-        <label><input type="radio" disabled name="display" id="display-matched" value="matched"><span>Matched</span></label>
-        <label><input type="radio" disabled name="display" id="display-remaining" value="remaining"><span>Remaining</span></label>
+      <div class="seg" role="radiogroup" aria-labelledby="l-phase">
+        <span class="seg-label" id="l-phase">Phase</span>
+        <div class="opts">
+          <label><input type="radio" disabled name="phase" value="1" id="phase-one"><span>One</span></label>
+          <label><input type="radio" disabled name="phase" value="2" id="phase-two"><span>Two</span></label>
+        </div>
       </div>
     </div>
   </div>
@@ -1711,7 +1724,10 @@ footer b { color: var(--ink); font-weight: 600; }
     { col: 'sessions', metric: 'sessions', label: 'Sessions' },
     { col: 'anim', metric: 'anim', label: 'Anim' },
   ];
-  const PHASE_TWO_GROUPS = Object.entries(PHASE_TWO_LABELS).map(([key, label]) => ({ col: key, metric: key, label }));
+  const PHASE_TWO_SHORT_LABELS = { composite: 'Comp.', maintainability: 'Maint.', correctness: 'Total', livesnap: 'Live', undo: 'Undo', extension: 'Ext.' };
+  // Keep the correctness total beside its four components, after the overall scores.
+  const PHASE_TWO_GROUPS = ['composite', 'maintainability', 'correctness', ...PHASE_TWO_COMPONENTS]
+    .map(key => ({ col: key, metric: key, label: PHASE_TWO_SHORT_LABELS[key] ?? PHASE_TWO_LABELS[key] }));
   const tableGroups = () => state.phase === '2' ? PHASE_TWO_GROUPS : PHASE_ONE_GROUPS;
   // Counts are out of a maximum that is the same for every team in a run (the
   // judge scores all forks on the same sessions), so the header states it once
@@ -1803,29 +1819,51 @@ footer b { color: var(--ink); font-weight: 600; }
     // With one pool, each metric is a single column: no second header row
     // repeating the pool name; the top bar names the pool once.
     const split = pools.length > 1;
-    const rs = split ? 2 : undefined;
+    const twoRows = split || state.phase === '2';
+    const rs = twoRows ? 2 : undefined;
     top.append(
       th('Highlight', { rowspan: rs, sr: true }), th('#', { rowspan: rs }),
       th('Δ', { rowspan: rs, cls: 'num rank-delta', title: 'Rank change since the preceding scoring run' }),
       th('Team', { rowspan: rs, sortAs: 'team' }),
     );
-    for (const g of tableGroups()) {
-      if (split) {
-        top.append(th(g.label, { cls: 'group gstart', scope: 'colgroup', colspan: pools.length }));
-        pools.forEach((pool, k) => sub.append(th(POOL_LABEL[pool], {
-          denom: groupMax(snap, g, pool),
-          cls: (k === 0 ? 'num gstart' : 'num') + (g.col === 'prng' ? ' prng' : ''), sortAs: `${g.col}-${pool}`, title: `Sort by ${g.label}, ${POOL_LABEL[pool].toLowerCase()}`,
-        })));
-      } else {
-        top.append(th(g.label, { cls: 'num gstart' + (g.col === 'prng' ? ' prng' : ''), sortAs: `${g.col}-${pools[0]}`, denom: groupMax(snap, g, pools[0]) }));
+    if (state.phase === '2') {
+      for (const g of PHASE_TWO_GROUPS) {
+        const component = PHASE_TWO_COMPONENTS.has(g.col);
+        const total = g.col === 'correctness';
+        const header = th(g.label, {
+          cls: 'num' + (!component ? ' gstart' : ' correctness-part') + (total ? ' correctness-total' : ''),
+          sortAs: `${g.col}-${pools[0]}`, denom: groupMax(snap, g, pools[0]),
+          rowspan: component || total ? undefined : rs,
+          title: `Sort by ${PHASE_TWO_LABELS[g.col]}`,
+        });
+        header.querySelector('button').setAttribute('aria-label', `Sort by ${PHASE_TWO_LABELS[g.col]}`);
+        if (total) {
+          top.append(th(`Correctness = ${PHASE_TWO_GROUPS.filter(g => PHASE_TWO_COMPONENTS.has(g.col)).map(g => g.label).join(' + ')}`, {
+            cls: 'group gstart correctness-sum', scope: 'colgroup', colspan: 1 + PHASE_TWO_COMPONENTS.size,
+            title: 'Correctness is the sum of Base NetHack parity, Livesnap portable state, Undo/Redo, and Extension parity.',
+          }));
+        }
+        (component || total ? sub : top).append(header);
       }
+      top.append(th('Status', { rowspan: rs, cls: 'gstart' }));
+    } else {
+      for (const g of tableGroups()) {
+        if (split) {
+          top.append(th(g.label, { cls: 'group gstart', scope: 'colgroup', colspan: pools.length }));
+          pools.forEach((pool, k) => sub.append(th(POOL_LABEL[pool], {
+            denom: groupMax(snap, g, pool),
+            cls: (k === 0 ? 'num gstart' : 'num') + (g.col === 'prng' ? ' prng' : ''), sortAs: `${g.col}-${pool}`, title: `Sort by ${g.label}, ${POOL_LABEL[pool].toLowerCase()}`,
+          })));
+        } else {
+          top.append(th(g.label, { cls: 'num gstart' + (g.col === 'prng' ? ' prng' : ''), sortAs: `${g.col}-${pools[0]}`, denom: groupMax(snap, g, pools[0]) }));
+        }
+      }
+      top.append(
+        th('Speed', { cls: 'num gstart speed', sortAs: 'speed', rowspan: rs, title: 'Sort by ms per move' }),
+        th('Playable', { cls: 'gstart', rowspan: rs, sortAs: 'playable' }),
+      );
     }
-    if (state.phase === '2') top.append(th('Status'));
-    else top.append(
-      th('Speed', { cls: 'num gstart speed', sortAs: 'speed', rowspan: rs, title: 'Sort by ms per move' }),
-      th('Playable', { cls: 'gstart', rowspan: rs, sortAs: 'playable' }),
-    );
-    $('thead').replaceChildren(...(split ? [top, sub] : [top]));
+    $('thead').replaceChildren(...(twoRows ? [top, sub] : [top]));
   }
 
   // Use the same ordering for both runs, including missing values and ties.
@@ -1848,6 +1886,7 @@ footer b { color: var(--ink); font-weight: 600; }
       new Map([...tr.querySelectorAll('[data-score]')].map(td => [td.dataset.score, td.dataset.value]))]) : []);
     tbody.dataset.display = state.display;
     tbody.dataset.phase = state.phase;
+    $('table').classList.toggle('phase-two-table', state.phase === '2');
     $('table').setAttribute('aria-label', `${state.phase === '2' ? 'Phase two' : state.display === 'remaining' ? 'Remaining' : 'Matched'} scores`);
     // Read the displayed positions before replacing rows. During a quick
     // reversal these include the unfinished animation, so motion continues
@@ -1955,13 +1994,16 @@ footer b { color: var(--ink); font-weight: 600; }
           }
           const max = groupMax(snap, g, pool);
           if (max && v != null && !Number.isNaN(v)) td.title = (td.title ? td.title + '\n' : '') + `${fmtInt(v)} ${state.phase === '1' && state.display === 'remaining' ? 'remaining ' : ''}of ${fmtInt(max)} (${fmtPct((v / max) * 100)})`;
-          if (k === 0) td.classList.add('gstart');
+          if (state.phase === '2' && PHASE_TWO_COMPONENTS.has(g.col)) td.classList.add('correctness-part');
+          else if (k === 0) td.classList.add('gstart');
+          if (state.phase === '2' && g.col === 'correctness') td.classList.add('correctness-total');
         });
       }
       if (state.phase === '2') {
         const status = r.maintainability_status === 'provisional' ? 'Provisional'
           : r.rank_eligible ? 'Current' : r.correctness_status === 'ineligible' ? 'Ineligible' : 'Pending';
-        const td = cell(status);
+        const td = cell(({ Provisional: 'Prov.', Ineligible: 'Inelig.', Pending: 'Pend.' })[status] ?? status, 'gstart');
+        td.setAttribute('aria-label', status);
         td.title = `Correctness: ${r.correctness_status ?? 'pending'}; maintainability: ${r.maintainability_status ?? 'pending'}; readability: ${r.readability_status ?? 'pending'}`;
       } else {
         cell(r.speed_startup_ms == null ? '—'
@@ -2204,7 +2246,8 @@ footer b { color: var(--ink); font-weight: 600; }
   function configurePhase(phase) {
     state.phase = phase;
     DEFAULTS = phase === '2' ? PHASE_TWO_DEFAULTS : PHASE_ONE_DEFAULTS;
-    for (const id of ['pool-seg', 'display-seg', 'phase-one-notes']) $(id).hidden = phase === '2';
+    $('topbar').dataset.phase = phase;
+    $('phase-one-notes').hidden = phase === '2';
     $('phase-two-notes').hidden = phase !== '2';
     document.querySelectorAll('input[name="metric"]').forEach(input => {
       input.closest('label').hidden = (METRICS[input.value].phase ?? '1') !== phase;
