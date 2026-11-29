@@ -294,7 +294,7 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 }
 .chip .x { color: var(--muted); font-size: 1.1em; line-height: 1; }
 .legend .others { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--ink-2); padding-inline: 0.4rem; }
-.linekey { display: inline-block; width: 14px; height: 2px; border-radius: 1px; background: var(--c); flex: none; }
+.linekey { display: inline-block; width: 14px; height: 2px; border-radius: 1px; background: var(--swatch, var(--c)); flex: none; }
 
 .chart { position: relative; min-width: 0; }
 .chart svg { display: block; width: 100%; touch-action: pan-y; }
@@ -322,7 +322,6 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .tip li span.name { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tip-add { padding-bottom: 0.4rem; margin-bottom: 0.4rem; border-bottom: 1px solid var(--hairline); }
 .tip .act { margin-top: 0.3rem; color: var(--ink); font-weight: 600; font-size: var(--step--2); }
-.tip .act.blocked { color: var(--muted); font-weight: 400; }
 .chart svg :is(.hover, .hot) { pointer-events: none; }
 .hint { color: var(--muted); font-size: var(--step--2); margin: 0; padding-left: 1.1rem; display: grid; gap: 0.15rem; }
 .mini svg { display: block; width: 100%; }
@@ -414,9 +413,7 @@ tbody tr { cursor: pointer; background: var(--bg); }
   border-radius: 50%;
   border: 1.5px solid var(--axis);
 }
-.key[aria-pressed="true"] .dot { background: var(--c); border-color: var(--c); }
-.key[aria-disabled="true"] { cursor: not-allowed; opacity: 0.5; }
-tbody tr.is-blocked { cursor: not-allowed; }
+.key[aria-pressed="true"] .dot { background: var(--swatch); border-color: var(--c); }
 .play { display: inline-flex; gap: 0.3rem; align-items: center; }
 .play .icon { font-weight: 700; }
 .play.ok .icon { color: var(--good); }
@@ -621,12 +618,54 @@ footer b { color: var(--ink); font-weight: 600; }
   // The leaderboard's sparkline starts here; the two scoring schemes before
   // it produced point totals that are not comparable with the current one.
   const RULES_CUTOFF = Date.parse('2026-05-05T23:55:00Z');
-  const MAX_HIGHLIGHT = 8;
   const DEFAULT_HIGHLIGHT = 6;
   const STORE_KEY = 'tc-leaderboard-view';
-  // Version 2 saves only once the data has loaded. Version 1 could save while
-  // it loaded, so its empty team list may not be the reader's choice.
-  const STORE_VERSION = 2;
+  const STORE_VERSION = 3;
+  // Phase two has a fixed finalist roster. Pin these identities so neither
+  // ranking changes nor new selections can repaint a finalist.
+  const FINALIST_STYLES = new Map([
+    'vtjeng', 'rohitgandikota', 'asriniva', 'daoa0601', 'jadenzhou', 'jon-bell',
+    'jrqc', 'lockwo', 'noahbpeterson', 'richie3366', 'serteal', 'teoman21',
+  ].map((name, index) => [name, index]));
+  // Eight existing colours, then two sets of bands as on tennis.vtjeng.com.
+  const SERIES_COLOURS = 8;
+  const SERIES_STYLES = SERIES_COLOURS * 3;
+  const BAND_PERIOD = 6;
+  const BAND_WIDTH = BAND_PERIOD * 0.4;
+  function teamStyle(team) {
+    const name = team.toLowerCase();
+    let index = FINALIST_STYLES.get(name);
+    if (index == null) {
+      // FNV-1a gives every other name a repeatable style, including new teams.
+      let hash = 2166136261;
+      for (const char of name) hash = Math.imul(hash ^ char.codePointAt(0), 16777619) >>> 0;
+      index = hash % SERIES_STYLES;
+    }
+    const color = `var(--s${index % SERIES_COLOURS + 1})`;
+    const band = Math.floor(index / SERIES_COLOURS);
+    const angle = band === 1 ? 45 : -45;
+    const swatch = band ? `repeating-linear-gradient(${90 + angle}deg, var(--ink) 0 ${BAND_WIDTH}px, ${color} ${BAND_WIDTH}px ${BAND_PERIOD}px)` : color;
+    return { index, color, band, angle, swatch };
+  }
+  function setSwatch(element, team) {
+    const style = teamStyle(team);
+    element.style.setProperty('--c', style.color);
+    element.style.setProperty('--swatch', style.swatch);
+  }
+  function seriesPaint(team, surface) {
+    const style = teamStyle(team);
+    if (!style.band) return style.color;
+    const id = `${surface.attr('id')}-series-${style.index}`;
+    let defs = surface.select('defs.series-patterns');
+    if (defs.empty()) defs = surface.append('defs').attr('class', 'series-patterns');
+    if (defs.select(`#${id}`).empty()) {
+      const pattern = defs.append('pattern').attr('id', id).attr('patternUnits', 'userSpaceOnUse')
+        .attr('width', BAND_PERIOD).attr('height', BAND_PERIOD).attr('patternTransform', `rotate(${style.angle})`);
+      pattern.append('rect').attr('width', BAND_PERIOD).attr('height', BAND_PERIOD).style('fill', style.color);
+      pattern.append('rect').attr('width', BAND_WIDTH).attr('height', BAND_PERIOD).style('fill', 'var(--ink)');
+    }
+    return `url(#${id})`;
+  }
   const DAY_MS = 86400000;
 
   const fmtInt = d3.format(',');
@@ -792,12 +831,12 @@ footer b { color: var(--ink); font-weight: 600; }
   let DEFAULTS = PHASE_ONE_DEFAULTS;
   const phaseViews = new Map();
   let phaseRuns = { '1': [], '2': [] };
-  const state = { phase: '1', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Map(), pinned: null, yRange: null };
+  const state = { phase: '1', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Set(), pinned: null, yRange: null };
 
   // Object.hasOwn needs Safari 15.4.
   const hasOwn = (obj, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
 
-  // Applies a saved or linked view to state. highlight is [[team, slot], ...].
+  // Applies a saved or linked view to state. highlight is a list of team names.
   // Returns whether it named the highlighted teams (possibly none).
   function applyView(saved) {
     // Own keys only: a stored or linked value could otherwise name an
@@ -832,16 +871,8 @@ footer b { color: var(--ink); font-weight: 600; }
       state.sort = { key: saved.sort.key, dir: saved.sort.dir };
     }
     if (!Array.isArray(saved.highlight)) return false;
-    const used = new Set();
-    saved.highlight.slice(0, MAX_HIGHLIGHT).forEach((entry) => {
-      const [team, slot] = Array.isArray(entry) ? entry : [];
-      if (used.has(slot)) return;
-      // A team missing from every run would hold a colour and draw nothing.
-      if (typeof team === 'string' && Number.isInteger(slot) && slot >= 1 && slot <= MAX_HIGHLIGHT
-          && !state.highlight.has(team) && isKnownTeam(team)) {
-        state.highlight.set(team, slot);
-        used.add(slot);
-      }
+    saved.highlight.forEach(team => {
+      if (typeof team === 'string' && isKnownTeam(team)) state.highlight.add(team);
     });
     // An empty list is a deliberate choice; a list with nothing usable is not.
     return saved.highlight.length === 0 || state.highlight.size > 0;
@@ -877,8 +908,7 @@ footer b { color: var(--ink); font-weight: 600; }
     try {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
       if (!saved) return false;
-      const named = applyView(saved);
-      return saved.v >= STORE_VERSION ? named : state.highlight.size > 0;
+      return applyView(saved);
     } catch { return false; }
   }
   // A link also names the run the standings show; it need not be in the
@@ -938,14 +968,12 @@ footer b { color: var(--ink); font-weight: 600; }
   //                                all (absent: 30d)
   //   utc_end=2026-10-14T19:43Z    where the window ends (absent: live, at the
   //                                latest run)
-  //   teams=vtjeng,,davidbau       highlighted teams by colour slot: entry N
-  //                                is colour N, empty where it is free, so a
-  //                                link shows the same colours (teams= is none)
+  //   teams=vtjeng,davidbau        highlighted team names (teams= is none)
   //   metric=prng  pool=holdout  sort=anim-holdout  dir=asc
   // Times are UTC to the minute; one without a zone is read as UTC. Other
   // parameters are left out at their defaults, but teams is always written:
   // the default teams follow the latest standings, and a link should show
-  // the teams and colours it was copied with.
+  // the highlighted teams it was copied with; styles belong to team names.
   // The names are chosen not to clash with parameters that other services
   // add to a shared link (utm_source, fbclid, from=...); those are kept as
   // they are. A value of ours that makes no sense falls back to its default.
@@ -981,7 +1009,7 @@ footer b { color: var(--ink); font-weight: 600; }
   const sortToUrl = (key) => key.replace(/-(\w+)$/, (_, pool) => '-' + (POOL_URL[pool] ?? pool));
   const poolFromUrl = (v) => (hasOwn(POOL_FROM_URL, v) ? POOL_FROM_URL[v] : v);
   const sortFromUrl = (key) => key.replace(/-(\w+)$/, (_, pool) => '-' + poolFromUrl(pool));
-  // Within teams, commas separate slots; a comma or percent sign in a team
+  // Within teams, commas separate names; a comma or percent sign in a team
   // name is escaped so the name still round-trips.
   const escapeTeam = (team) => team.replace(/[%,]/g, (c) => (c === '%' ? '%25' : '%2C'));
   const unescapeTeam = (s) => s.replace(/%25|%2C/gi, (m) => (m === '%25' ? '%' : ','));
@@ -1007,11 +1035,11 @@ footer b { color: var(--ink); font-weight: 600; }
     if (params.has('teams')) {
       const seen = new Set();
       linked.highlight = [];
-      params.get('teams').split(',').forEach((s, i) => {
+      params.get('teams').split(',').forEach((s) => {
         const team = unescapeTeam(s);
         if (team && !seen.has(team)) {
           seen.add(team);
-          linked.highlight.push([team, i + 1]);
+          linked.highlight.push(team);
         }
       });
     }
@@ -1060,9 +1088,7 @@ footer b { color: var(--ink); font-weight: 600; }
       put('sort', sortToUrl(state.sort.key));
       if (state.sort.dir !== firstDir(state.sort.key)) put('dir', state.sort.dir);
     }
-    const slots = [];
-    state.highlight.forEach((slot, team) => { slots[slot - 1] = team; });
-    put('teams', Array.from(slots, (team) => (team == null ? '' : escapeTeam(team))).join(','));
+    put('teams', [...state.highlight].map(escapeTeam).join(','));
     // Other parameters keep their exact text. Ours leave commas and colons
     // bare, which a query value allows, so links stay readable; a comma
     // escaped inside a team name is %252C by then, so this cannot touch it.
@@ -1091,13 +1117,8 @@ footer b { color: var(--ink); font-weight: 600; }
   function toggleHighlight(team) {
     if (state.highlight.has(team)) {
       state.highlight.delete(team);
-    } else if (state.highlight.size < MAX_HIGHLIGHT) {
-      // A team keeps its colour slot while highlighted; new teams take the
-      // lowest free slot, so removing one team never repaints the others.
-      const used = new Set(state.highlight.values());
-      let slot = 1;
-      while (used.has(slot)) slot += 1;
-      state.highlight.set(team, slot);
+    } else {
+      state.highlight.add(team);
     }
     renderAll();
     commit();
@@ -1233,8 +1254,7 @@ footer b { color: var(--ink); font-weight: 600; }
   function renderLegend() {
     const ul = $('legend');
     ul.replaceChildren();
-    const entries = [...state.highlight].sort((a, b) => a[1] - b[1]);
-    for (const [team, slot] of entries) {
+    for (const team of state.highlight) {
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -1242,7 +1262,7 @@ footer b { color: var(--ink); font-weight: 600; }
       btn.setAttribute('aria-label', `Remove ${team} from the chart highlights`);
       const key = document.createElement('span');
       key.className = 'linekey';
-      key.style.setProperty('--c', `var(--s${slot})`);
+      setSwatch(key, team);
       const name = document.createElement('span');
       name.textContent = team;
       const x = document.createElement('span');
@@ -1289,7 +1309,7 @@ footer b { color: var(--ink); font-weight: 600; }
   function highlightedExtent() {
     let lo = Infinity;
     let hi = -Infinity;
-    state.highlight.forEach((_, team) => {
+    state.highlight.forEach((team) => {
       view.series.get(team)?.forEach(({ v }) => {
         if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
       });
@@ -1386,7 +1406,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const context = [...paths].filter(([team]) => !state.highlight.has(team));
     const focus = [...paths].filter(([team]) => state.highlight.has(team));
     plot.append('g').selectAll('path').data(context).join('path')
-      .attr('class', 'line').attr('d', ([, d]) => d)
+      .attr('class', 'line').attr('data-team', ([team]) => team).attr('d', ([, d]) => d)
       .attr('fill', 'none').style('stroke', 'var(--context)').attr('stroke-width', 1.25)
       .attr('stroke-linejoin', 'round');
     // A darker copy of the grey line under the pointer, drawn below the
@@ -1394,8 +1414,8 @@ footer b { color: var(--ink); font-weight: 600; }
     const hot = plot.append('path').attr('class', 'hot').style('display', 'none')
       .attr('fill', 'none').style('stroke', 'var(--ink-2)').attr('stroke-width', 2).attr('stroke-linejoin', 'round');
     plot.append('g').selectAll('path').data(focus).join('path')
-      .attr('class', 'line').attr('d', ([, d]) => d)
-      .attr('fill', 'none').style('stroke', ([team]) => `var(--s${state.highlight.get(team)})`)
+      .attr('class', 'line').attr('data-team', ([team]) => team).attr('d', ([, d]) => d)
+      .attr('fill', 'none').style('stroke', ([team]) => seriesPaint(team, svg))
       .attr('stroke-width', 2).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round');
     // Each highlighted line is marked at the run the standings show, when it
     // is in the window and the team has a value there.
@@ -1405,7 +1425,7 @@ footer b { color: var(--ink); font-weight: 600; }
     }).filter(Boolean) : [];
     plot.append('g').selectAll('circle').data(marks).join('circle')
       .attr('cx', (d) => x(d.p.t)).attr('cy', (d) => y(d.p.v)).attr('r', 4)
-      .style('fill', (d) => `var(--s${state.highlight.get(d.team)})`)
+      .style('fill', (d) => seriesPaint(d.team, svg))
       .style('stroke', 'var(--surface)').attr('stroke-width', 2);
 
     // Clicking a grey line adds its team, as on ap-poll.vtjeng.com; a click
@@ -1426,11 +1446,10 @@ footer b { color: var(--ink); font-weight: 600; }
       }
       return d;
     };
-    const full = state.highlight.size >= MAX_HIGHLIGHT;
     plot.append('g').selectAll('path').data(context).join('path')
       .attr('class', 'hit').attr('d', ([team]) => flats(view.series.get(team)))
       .attr('fill', 'none').style('stroke', 'transparent').attr('stroke-width', 6).attr('pointer-events', 'stroke')
-      .style('cursor', full ? 'not-allowed' : 'pointer')
+      .style('cursor', 'pointer')
       .on('pointerenter', (e, [team]) => enterLine(team))
       .on('pointerleave', leaveLine)
       .on('click', (e, [team]) => clickLine(e, team));
@@ -1527,8 +1546,8 @@ footer b { color: var(--ink); font-weight: 600; }
       .attr('d', ([, pts]) => gapPath(line, pts)).attr('fill', 'none')
       .style('stroke', 'var(--context)').attr('stroke-width', 1);
     focus.selectAll('path').data(all.filter(([team]) => state.highlight.has(team))).join('path')
-      .attr('d', ([, pts]) => gapPath(line, pts)).attr('fill', 'none')
-      .style('stroke', ([team]) => `var(--s${state.highlight.get(team)})`).attr('stroke-width', 1.25);
+      .attr('data-team', ([team]) => team).attr('d', ([, pts]) => gapPath(line, pts)).attr('fill', 'none')
+      .style('stroke', ([team]) => seriesPaint(team, miniSvg)).attr('stroke-width', 1.25);
 
     // Dim the history outside the window so the window reads as a lens.
     shade.attr('y', top).attr('height', bottom - top);
@@ -1682,14 +1701,14 @@ footer b { color: var(--ink); font-weight: 600; }
     hover.style('display', null);
     hover.select('.cross').attr('x1', px).attr('x2', px);
     const rows = [];
-    state.highlight.forEach((slot, team) => {
+    state.highlight.forEach((team) => {
       const p = view.series.get(team)?.[i];
-      if (p && p.v != null) rows.push({ team, slot, v: p.v });
+      if (p && p.v != null) rows.push({ team, v: p.v });
     });
     rows.sort((a, b) => (view.metric.lowerIsBetter ? a.v - b.v : b.v - a.v));
     // A grey line under the pointer gets a dot and a tooltip row of its own.
     const addV = hoverTeam != null ? view.series.get(hoverTeam)?.[i]?.v : null;
-    const dots = rows.map((r) => ({ v: r.v, c: `var(--s${r.slot})` }));
+    const dots = rows.map((r) => ({ v: r.v, c: seriesPaint(r.team, svg) }));
     if (addV != null) dots.push({ v: addV, c: 'var(--ink-2)' });
     hover.select('.dots').selectAll('circle').data(dots).join('circle')
       .attr('cx', px).attr('cy', (d) => y(d.v)).attr('r', 4)
@@ -1700,7 +1719,8 @@ footer b { color: var(--ink); font-weight: 600; }
       const li = document.createElement('li');
       const key = document.createElement('span');
       key.className = 'linekey';
-      key.style.setProperty('--c', color);
+      if (team != null && state.highlight.has(team)) setSwatch(key, team);
+      else key.style.setProperty('--c', color);
       const val = document.createElement('b');
       val.textContent = v == null ? '—' : view.metric.fmt(v);
       const name = document.createElement('span');
@@ -1724,13 +1744,11 @@ footer b { color: var(--ink); font-weight: 600; }
       add.className = 'tip-add';
       const one = document.createElement('ol');
       one.append(tipRow(hoverTeam, 'var(--ink-2)', addV));
-      add.append(one, state.highlight.size >= MAX_HIGHLIGHT
-        ? act(`Remove a highlighted team to add ${hoverTeam}.`, 'act blocked')
-        : act(`Click the line to add ${hoverTeam}.`));
+      add.append(one, act(`Click the line to add ${hoverTeam}.`));
       parts.push(add);
     }
     const ol = document.createElement('ol');
-    for (const r of rows) ol.append(tipRow(r.team, `var(--s${r.slot})`, r.v));
+    for (const r of rows) ol.append(tipRow(r.team, teamStyle(r.team).color, r.v));
     if (!rows.length) {
       const li = document.createElement('li');
       li.textContent = 'Click a grey line, or a row in the table, to highlight a team.';
@@ -1766,7 +1784,6 @@ footer b { color: var(--ink); font-weight: 600; }
   function clickLine(e, team) {
     // The chart's own click handler would also pin the run under the pointer.
     e.stopPropagation();
-    if (state.highlight.size >= MAX_HIGHLIGHT) return;
     toggleHighlight(team);
     showHover(nearestIndex(d3.pointer(e, svg.node())[0]));
   }
@@ -1962,11 +1979,10 @@ footer b { color: var(--ink); font-weight: 600; }
       .filter(entry => entry.v != null).map((entry, i) => [entry.r.team, i + 1]));
 
     tbody.replaceChildren();
-    const full = state.highlight.size >= MAX_HIGHLIGHT;
     entries.forEach(({ r, v }, i) => {
       const tr = document.createElement('tr');
       tr.dataset.team = r.team;
-      const slot = state.highlight.get(r.team);
+      const selected = state.highlight.has(r.team);
       const cell = (text, cls) => {
         const td = document.createElement('td');
         if (cls) td.className = cls;
@@ -1978,19 +1994,9 @@ footer b { color: var(--ink); font-weight: 600; }
       const key = document.createElement('button');
       key.type = 'button';
       key.className = 'key';
-      key.setAttribute('aria-pressed', String(slot != null));
-      key.setAttribute('aria-label', `${slot != null ? 'Remove' : 'Highlight'} ${r.team} in the chart`);
-      if (slot != null) key.style.setProperty('--c', `var(--s${slot})`);
-      // At the cap, keep the control focusable (aria-disabled rather than
-      // disabled, which suppresses the tooltip in some browsers) and say why.
-      const blocked = slot == null && full;
-      if (blocked) {
-        const why = `The chart has ${MAX_HIGHLIGHT} distinct line colours, so at most ${MAX_HIGHLIGHT} teams can be highlighted at once. Remove a highlighted team (click its row or its chip above the chart) to add this one.`;
-        key.setAttribute('aria-disabled', 'true');
-        key.dataset.tooltip = why;
-        tr.dataset.tooltip = why;
-        tr.classList.add('is-blocked');
-      }
+      key.setAttribute('aria-pressed', String(selected));
+      key.setAttribute('aria-label', `${selected ? 'Remove' : 'Highlight'} ${r.team} in the chart`);
+      if (selected) setSwatch(key, r.team);
       const dot = document.createElement('span');
       dot.className = 'dot';
       key.append(dot);
@@ -2081,7 +2087,6 @@ footer b { color: var(--ink); font-weight: 600; }
       tr.addEventListener('click', (e) => {
         if (e.target.closest('a')) return;
         if (e.target.closest('button') && e.target.closest('button') !== key) return;
-        if (blocked) return;
         toggleHighlight(r.team);
       });
       tbody.append(tr);
@@ -2314,8 +2319,8 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function switchPhase(phase) {
-    phaseViews.set(state.phase, { ...state, highlight: new Map(state.highlight) });
-    const highlights = new Map(state.highlight);
+    phaseViews.set(state.phase, { ...state, highlight: new Set(state.highlight) });
+    const highlights = new Set(state.highlight);
     configurePhase(phase);
     Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, highlight: highlights }, phaseViews.get(phase));
     setSnapshots(phaseRuns[phase]);
@@ -2528,7 +2533,7 @@ footer b { color: var(--ink); font-weight: 600; }
     // draw nothing. Dropping it is not a change to save (loading drops it
     // too), though a change the reader made meanwhile still is.
     const untouched = lastForm != null && savedForm() === lastForm;
-    state.highlight.forEach((_, team) => { if (!knownTeams.has(team)) state.highlight.delete(team); });
+    state.highlight.forEach((team) => { if (!knownTeams.has(team)) state.highlight.delete(team); });
     if (untouched) lastForm = savedForm();
   }
 
@@ -2610,7 +2615,7 @@ footer b { color: var(--ink); font-weight: 600; }
       const latest = [...snapshots[snapshots.length - 1].byTeam.values()];
       latest.sort((a, b) => state.phase === '2' ? (b.composite ?? -1) - (a.composite ?? -1)
         : (pooled(b, 'combined', 'points') ?? 0) - (pooled(a, 'combined', 'points') ?? 0));
-      latest.slice(0, DEFAULT_HIGHLIGHT).forEach((r, i) => state.highlight.set(r.team, i + 1));
+      latest.slice(0, DEFAULT_HIGHLIGHT).forEach((r) => state.highlight.add(r.team));
     }
     // The saved view keeps no pinned run, but a frozen window holds its
     // standings (see setWindow). A link says for itself, with as_of.

@@ -96,8 +96,8 @@ the address bar, so a copied link reproduces the view:
   uses its own run's maximum. Automatic scaling stays automatic. Timings and
   playability stay unchanged. Score sorts start with fewest remaining, and
   switching views reverses their direction to preserve that choice.
-- `teams`: highlighted teams by colour; entry N is colour N, empty where that
-  colour is free, so a link shows the same colours.
+- `teams`: a comma-separated list of highlighted team names. Colours and bands
+  belong to team identities, so selection order does not change their appearance.
 - `metric`, `pool` (`combined`, `public`, `holdout`), `sort` (a table column:
   `team`, `speed`, `playable` or a score and pool such as `points-public`) and
   `dir` (`asc` or `desc`).
@@ -202,3 +202,16 @@ position. The remaining phase-one explanations stay below the table.
 Phase-one scoring terms in the introductory summary and metric selectors in both
 phases share immediate definition tooltips. The phase-one footer retains the
 historical scoring cutoff and the judge's carried-score caveat.
+
+Team styles stay fixed across phases, rankings, selection changes, reloads, and
+shared links. The 12 phase-two finalists have distinct styles: eight solid colours
+and four with diagonal bands. Other teams receive a deterministic name-based
+style from the same colours and bands; repeats are allowed. All teams can be
+highlighted. Lines, overview, markers, legend swatches, tooltip keys, and table
+selection dots use the same style. Saved and shared selections contain names,
+without colour slots.
+
+`tests/colors.cjs` checks the real phase-two roster's distinct styles and their
+stability across selections, phases, shared links, reloads, and themes. Synthetic
+scores exercise all twelve lines, the overview, refreshes, history, and extra
+teams. Run it with the same server and `NODE_PATH` as the other browser checks.
