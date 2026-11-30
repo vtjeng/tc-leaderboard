@@ -1,4 +1,4 @@
-// Run against a served checkout with Playwright on NODE_PATH.
+// Run against a served checkout with the local Playwright dependency installed.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:8000/';

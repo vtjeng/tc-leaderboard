@@ -1,4 +1,4 @@
-// Run with Playwright on NODE_PATH. A real HTTP server exercises browser caching.
+// Run with the local Playwright dependency installed. A real HTTP server exercises browser caching.
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { createServer } = require('node:http');
