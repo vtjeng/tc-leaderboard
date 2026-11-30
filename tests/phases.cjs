@@ -1,6 +1,6 @@
 // Run against a served checkout with the local Playwright dependency installed.
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:8000/';
 const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)');
 const choose = (page, selector) => page.locator(`label:has(${selector})`).click();
@@ -13,6 +13,18 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(`${base}?teams=vtjeng&metric=prng&pool=public&duration=7d`);
     await ready(page);
+    // Desktop starts with the explanation visible; native disclosure keys retain focus and view.
+    const about = page.locator('#leaderboard-about');
+    const summary = about.locator('summary');
+    const initialURL = page.url();
+    assert.equal(await about.getAttribute('open'), '');
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.about-copy').isVisible(), false);
+    await page.keyboard.press('Space');
+    assert.equal(await page.locator('.about-copy').isVisible(), true);
+    assert.equal(await summary.evaluate(el => el === document.activeElement), true);
+    assert.equal(page.url(), initialURL);
     await page.locator('#fit-highlighted').click();
     const phaseOne = new URL(page.url()).search;
     await choose(page, '#phase-two');
@@ -81,6 +93,34 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
       // Tablet and desktop should show every column; phones retain native scrolling.
       if (width >= 768) assert.equal(await page.locator('.table-scroll').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     }
+    // A fresh Pixel 7 visit starts compact, with every global switch on one row.
+    const phone = await browser.newPage({ ...devices['Pixel 7'] });
+    await phone.goto(`${base}?teams=vtjeng`);
+    await ready(phone);
+    await phone.evaluate(() => document.fonts.ready);
+    assert.equal(await phone.locator('.about-copy').isVisible(), false);
+    assert.equal(await phone.locator('.updated').isVisible(), true);
+    for (const width of [412, 390]) { // Pixel 7 and a slightly narrower phone.
+      await phone.setViewportSize({ width, height: 839 }); // Pixel 7's portrait CSS height.
+      const boxes = await phone.locator('.topbar .opts').evaluateAll(els => els.map(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
+      }));
+      for (const box of boxes) {
+        // Half a CSS pixel permits rounding without allowing a second row or clipping.
+        assert.ok(Math.abs(box.y - boxes[0].y) <= 0.5);
+        assert.ok(box.x >= 0 && box.x + box.width <= width + 0.5);
+      }
+    }
+    await phone.locator('#leaderboard-about summary').tap();
+    assert.equal(await phone.locator('#phase-one-summary').isVisible(), true);
+    await phone.locator('label:has(#phase-two)').tap();
+    assert.equal(await phone.locator('#phase-two-notes').isVisible(), true);
+    await phone.locator('#leaderboard-about summary').tap();
+    assert.equal(await phone.locator('.about-copy').isVisible(), false);
+    await phone.setViewportSize({ width: 900, height: 412 }); // Rotation must preserve the reader's disclosure choice.
+    assert.equal(await phone.locator('.about-copy').isVisible(), false);
+    await phone.close();
     // No runs is an explicit state, and switching back must still work.
     await page.route('**/data/phase-two.csv', route => route.fulfill({ contentType: 'text/csv', body: 'snapshot_ts,team\n' }));
     await page.reload();

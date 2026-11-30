@@ -201,6 +201,8 @@ in `fonts/` and preloaded. It is the Latin WOFF2 variable font (weights 400–70
 from Google Fonts, with its SIL Open Font License in `fonts/OFL.txt`. The other
 font faces retain their existing Google Fonts stylesheet.
 
+The introduction is collapsible under **About this leaderboard**, initially closed
+on phones and open on larger screens. The latest scoring time stays visible.
 Each phase has four introductory scoring rows. Both summaries and metric-control
 groups share their layout space, so changing phase preserves the chart's vertical
 position. The remaining phase-one explanations stay below the table.

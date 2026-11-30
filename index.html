@@ -104,6 +104,9 @@ a { color: inherit; text-underline-offset: 0.15em; }
 h1, h2, p { margin: 0; }
 
 header { display: grid; gap: 0.6rem; }
+.about summary { width: fit-content; padding-block: 0.35rem; color: var(--ink-2); cursor: pointer; }
+.about summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.about-copy { display: grid; gap: 0.6rem; padding-top: 0.6rem; }
 h1 {
   font: 400 var(--step-3)/0.95 var(--font-display);
   text-wrap: balance;
@@ -125,11 +128,18 @@ h1 {
 /* Retain the controls' footprint so Phase stays put when switching phases. */
 .topbar[data-phase="2"] :is(#pool-seg, #display-seg) { visibility: hidden; }
 .topbar .seg { grid-template-columns: auto auto; align-items: center; gap: 0.6rem; }
-/* Phones: a smaller one-line title leaves room for the global switches. */
+/* Phones: title above the global switches. */
 @media (max-width: 39.99rem) {
   .topbar { padding-block: 0.45rem; gap: 0.35rem; }
   .topbar h1 { font-size: 1.6rem; min-width: 0; }
+}
+/* Keep switches compact until the full labels fit together at tablet width. */
+@media (max-width: 47.99rem) {
+  .topbar-right { flex: 1 1 100%; justify-content: space-between; gap: 0.35rem; margin-left: 0; }
+  .topbar .seg { grid-template-columns: auto; gap: 0; }
   .topbar .seg-label { display: none; }
+  .topbar .opts { flex-wrap: nowrap; }
+  .topbar .opts span { display: flex; align-items: center; min-height: 36px; padding: 0.3rem 0.125rem; font-size: var(--step--2); }
 }
 .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
 .controls .opts { flex-wrap: wrap; }
@@ -489,21 +499,30 @@ footer b { color: var(--ink); font-weight: 600; }
     </div>
   </div>
   <header>
-    <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> for both contest phases.</p>
-    <div class="phase-notes" id="scoring-notes">
-      <ul id="phase-one-summary" class="phase-summary">
-        <li><button type="button" class="term-help" data-definition="points">Points</button>, <button type="button" class="term-help" data-definition="prng">PRNG</button>, <button type="button" class="term-help" data-definition="sessions">Sessions</button>, and <button type="button" class="term-help" data-definition="anim">Anim</button> compare each port with the original C game.</li>
-        <li><button type="button" class="term-help" data-definition="show">Show</button> switches between matched and remaining values; fewer remaining is better.</li>
-        <li><button type="button" class="term-help" data-definition="pool">Pool</button> applies to chart and table. Combined adds the 44 public and 44 held-out sessions.</li>
-        <li><button type="button" class="term-help" data-definition="speed">Speed</button> and <button type="button" class="term-help" data-definition="playable">Playable</button> are additional checks; official ranking uses combined points.</li>
-      </ul>
-      <ul id="phase-two-notes" class="phase-summary" aria-hidden="true" inert>
-        <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
-        <li><b>Correctness (<var>C</var>)</b> gives 25 points each to <span id="component-help"></span>. Hover, focus, or tap a component to learn what it measures.</li>
-        <li><b>Maintainability (<var>M</var>)</b> combines <button type="button" class="term-help" data-definition="delta-efficiency">Delta Efficiency</button> and <button type="button" class="term-help" data-definition="diff-readability">Diff Readability</button>. Provisional scores use assumed or carried readability until the revision is evaluated.</li>
-        <li>A dash means no score is available yet. See the <a href="https://mazesofmenace.ai/phase-two/">rules</a> and <a href="https://mazesofmenace.ai/leaderboard/phase2/">official leaderboard</a>.</li>
-      </ul>
-    </div>
+    <details class="about" id="leaderboard-about">
+      <summary>About this leaderboard</summary>
+      <div class="about-copy">
+        <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> for both contest phases.</p>
+        <div class="phase-notes" id="scoring-notes">
+          <ul id="phase-one-summary" class="phase-summary">
+            <li><button type="button" class="term-help" data-definition="points">Points</button>, <button type="button" class="term-help" data-definition="prng">PRNG</button>, <button type="button" class="term-help" data-definition="sessions">Sessions</button>, and <button type="button" class="term-help" data-definition="anim">Anim</button> compare each port with the original C game.</li>
+            <li><button type="button" class="term-help" data-definition="show">Show</button> switches between matched and remaining values; fewer remaining is better.</li>
+            <li><button type="button" class="term-help" data-definition="pool">Pool</button> applies to chart and table. Combined adds the 44 public and 44 held-out sessions.</li>
+            <li><button type="button" class="term-help" data-definition="speed">Speed</button> and <button type="button" class="term-help" data-definition="playable">Playable</button> are additional checks; official ranking uses combined points.</li>
+          </ul>
+          <ul id="phase-two-notes" class="phase-summary" aria-hidden="true" inert>
+            <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
+            <li><b>Correctness (<var>C</var>)</b> gives 25 points each to <span id="component-help"></span>. Hover, focus, or tap a component to learn what it measures.</li>
+            <li><b>Maintainability (<var>M</var>)</b> combines <button type="button" class="term-help" data-definition="delta-efficiency">Delta Efficiency</button> and <button type="button" class="term-help" data-definition="diff-readability">Diff Readability</button>. Provisional scores use assumed or carried readability until the revision is evaluated.</li>
+            <li>A dash means no score is available yet. See the <a href="https://mazesofmenace.ai/phase-two/">rules</a> and <a href="https://mazesofmenace.ai/leaderboard/phase2/">official leaderboard</a>.</li>
+          </ul>
+        </div>
+      </div>
+    </details>
+    <script>
+      // Choose the initial disclosure before paint; resizing preserves the reader's choice.
+      document.getElementById('leaderboard-about').open = matchMedia('(min-width: 40rem)').matches;
+    </script>
     <p class="sub" id="phase-note" role="status"></p>
     <p class="updated">Latest scoring run: <time id="latest-run">loading&hellip;</time></p>
   </header>

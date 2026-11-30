@@ -93,6 +93,8 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     const touch = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     await touch.goto(`${base}?phase=2&teams=vtjeng`);
     await ready(touch);
+    // Phone introductions start collapsed; component help remains available on expansion.
+    await touch.locator('#leaderboard-about summary').tap();
     await touch.locator('[data-component="livesnap"]').tap();
     const touchBubble = touch.locator('#help-tooltip');
     assert.equal(await touchBubble.isVisible(), true);
