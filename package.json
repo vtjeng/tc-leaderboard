@@ -1,0 +1,10 @@
+{
+  "name": "tc-leaderboard",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1"
+  }
+}

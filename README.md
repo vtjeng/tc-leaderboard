@@ -147,16 +147,22 @@ keyboard controls, responsive layouts, and saved and shared bounds against
 the served CSV. It also intercepts the CSV request to test delayed loading,
 flat and missing values, zeroes, and percentage limits.
 
-With the local server running and Playwright's Chromium installed, run the
-following, setting `NODE_PATH` to the directory containing the `playwright`
-package:
+Install the browser-test dependencies from the lockfile using Node.js 20 or
+later, then install Playwright's matching Chromium:
 
 ```sh
-NODE_PATH=/path/to/node_modules node tests/y-axis.cjs http://localhost:8000/
-NODE_PATH=/path/to/node_modules node tests/standings.cjs http://localhost:8000/
-NODE_PATH=/path/to/node_modules node tests/navigation.cjs http://localhost:8000/
-NODE_PATH=/path/to/node_modules node tests/refresh.cjs
-NODE_PATH=/path/to/node_modules node tests/remaining.cjs http://localhost:8000/
+npm ci
+npx playwright install chromium
+```
+
+With the local server running, run the checks from this directory:
+
+```sh
+node tests/y-axis.cjs http://localhost:8000/
+node tests/standings.cjs http://localhost:8000/
+node tests/navigation.cjs http://localhost:8000/
+node tests/refresh.cjs
+node tests/remaining.cjs http://localhost:8000/
 ```
 
 `tests/standings.cjs` checks keyboard stepping and rank changes against the served
@@ -181,14 +187,14 @@ layouts with an intercepted CSV.
 
 `tests/phases.cjs` checks phase switching against the served histories, including
 phase-specific settings, shared links, keyboard controls, pending scores, and
-responsive layouts. Run it with the same server and `NODE_PATH` as the other checks.
+responsive layouts. Run it with the same server as the other checks.
 
 `python3 -m unittest discover -s tests -p import_data.py` checks phase-two field
 mapping and the distinction between zero, missing, and provisional scores.
 
 `tests/tooltips.cjs` checks the composite formula, introductory component help,
 immediate tooltips with mouse, keyboard and touch, dismissal, viewport bounds,
-and tablet table width. Run it with the same server and `NODE_PATH`.
+and tablet table width. Run it with the same server.
 
 The italic Atkinson Hyperlegible Next face used for scoring variables is bundled
 in `fonts/` and preloaded. It is the Latin WOFF2 variable font (weights 400–700)
@@ -213,4 +219,4 @@ without colour slots.
 `tests/colors.cjs` checks the real phase-two roster's distinct styles and their
 stability across selections, phases, shared links, reloads, and themes. Synthetic
 scores exercise all twelve lines, the overview, refreshes, history, and extra
-teams. Run it with the same server and `NODE_PATH` as the other browser checks.
+teams. Run it with the same server as the other browser checks.
