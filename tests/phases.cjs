@@ -101,6 +101,8 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     await phone.evaluate(() => document.fonts.ready);
     assert.equal(await phone.locator('.about-copy').isVisible(), false);
     assert.equal(await phone.locator('.updated').isVisible(), true);
+    const titleBox = await phone.locator('h1').boundingBox();
+    assert.ok(titleBox.y <= 24); // Compact top padding and toolbar padding, without an empty grid row.
     for (const width of [412, 390]) { // Pixel 7 and a slightly narrower phone.
       await phone.setViewportSize({ width, height: 839 }); // Pixel 7's portrait CSS height.
       const boxes = await phone.locator('.topbar .opts').evaluateAll(els => els.map(el => {
@@ -117,11 +119,25 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
         // Groups stay adjacent instead of distributing spare width between them.
         assert.ok(gap <= 5); // The intended 4px gap plus 1px for rounding.
       }
+      const row = await phone.locator('.topbar-right').boundingBox();
+      const available = await phone.locator('.topbar').evaluate(el => {
+        const style = getComputedStyle(el);
+        return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      });
+      const last = boxes.at(-1);
+      // Buttons occupy the row's spare width, with half a pixel for rounding at either edge.
+      assert.ok(Math.abs(row.width - available) <= 0.5);
+      assert.ok(Math.abs(boxes[0].x - row.x) <= 0.5);
+      assert.ok(Math.abs(last.x + last.width - (row.x + row.width)) <= 0.5);
       assert.equal(await phone.locator('label:has(#pool-combined) > span').innerText(), 'Comb');
       assert.equal(await phone.getByRole('radio', { name: 'Combined', exact: true }).count(), 1);
       const aboutBox = await phone.locator('#leaderboard-about summary').boundingBox();
       // Toolbar padding plus the compact section gap leaves less than 20px before About.
       assert.ok(aboutBox.y - (boxes[0].y + boxes[0].height) <= 20);
+    }
+    for (const width of [540, 600]) { // Both widths have room for the row's 30rem cap plus page padding.
+      await phone.setViewportSize({ width, height: 839 }); // Retain portrait height while widening the row.
+      assert.ok(Math.abs((await phone.locator('.topbar-right').boundingBox()).width - 480) <= 0.5); // 30rem at the default 16px root size, allowing rounding.
     }
     await phone.locator('#leaderboard-about summary').tap();
     assert.equal(await phone.locator('#phase-one-summary').isVisible(), true);

@@ -92,10 +92,12 @@ body {
   font: 400 var(--step-0)/1.5 var(--font-body);
 }
 .wrap {
+  --top-space: clamp(0.75rem, 3vw, 2rem);
+  position: relative;
   max-width: 72rem;
   margin: 0 auto;
   padding-inline: 16px;
-  padding-block: 2rem 3rem;
+  padding-block: var(--top-space) 3rem;
   display: grid;
   gap: 1.75rem;
 }
@@ -137,11 +139,13 @@ h1 {
 }
 /* Keep switches compact until the full labels fit together at tablet width. */
 @media (max-width: 47.99rem) {
-  .topbar-right { flex: 1 1 100%; justify-content: flex-start; gap: 4px; margin-left: 0; }
-  .topbar .seg { grid-template-columns: auto; gap: 0; }
+  /* Spare width enlarges the buttons; stop growing beyond a comfortable row. */
+  .topbar-right { flex: 1 1 100%; max-width: 30rem; justify-content: flex-start; gap: 4px; margin-left: 0; }
+  .topbar .seg { flex: 1 0 auto; grid-template-columns: auto; gap: 0; }
   .topbar .seg-label { display: none; }
   .topbar .opts { flex-wrap: nowrap; padding: 1px; gap: 1px; }
-  .topbar .opts label > span { display: flex; align-items: center; min-height: 36px; padding: 0.3rem 3px; }
+  .topbar .opts label { flex: 1 0 auto; }
+  .topbar .opts label > span { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0.3rem 3px; }
   .topbar .combined-suffix { display: none; }
 }
 .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
@@ -203,7 +207,8 @@ body.loading .controls { cursor: progress; }
   .st-nav button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--wash); }
 }
 .range-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.sentinel { height: 0; }
+/* Observe the toolbar's start without reserving an empty grid row above it. */
+.sentinel { position: absolute; top: var(--top-space); height: 0; }
 .select-wrap { position: relative; display: block; }
 .select-wrap::after {
   content: "";
