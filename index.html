@@ -369,7 +369,8 @@ th[aria-sort="ascending"] .sort .col-label::after { content: "\2009\25B4"; }
 /* A shared heading and an unbroken component band show the correctness sum.
    Compact spacing keeps the full phase-two table visible on smaller desktops. */
 .phase-two-table :is(th, td) { padding-inline: 0.2rem; }
-.phase-two-table :is(th, td).rank-delta { width: 3ch; min-width: 3ch; }
+/* Include cell padding so “new” fits without widening the delta column. */
+.phase-two-table :is(th, td).rank-delta { width: calc(3ch + 0.4rem); min-width: calc(3ch + 0.4rem); }
 .phase-two-table td.rank { width: auto; }
 .correctness-part { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 thead th.score-formula { text-align: center; }

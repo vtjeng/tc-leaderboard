@@ -37,6 +37,35 @@ const settled = page => page.waitForFunction(() => document.querySelector('#tbod
     assert.equal(await chart.evaluate(el => el === document.activeElement), true);
     console.log('Real CSV: keyboard stepping, rank deltas, and chart focus passed.');
 
+    // Keep every displayed score and row constant while “new” becomes a dash.
+    const phaseTwo = await browser.newPage();
+    const phaseTwoCsv = 'snapshot_ts,team,composite,rank_eligible,correctness,maintainability,maintainability_status\n' +
+      ['2026-11-29T18:00:00Z', '2026-11-29T19:00:00Z', '2026-11-29T20:00:00Z'].flatMap((time, i) =>
+        ['Alpha', 'Beta'].map(team => `${time},${team},50,${i > 0},50,100,provisional`) // Equal scores isolate delta text from score and rank changes.
+      ).join('\n');
+    await phaseTwo.route('**/data/phase-two.csv', route => route.fulfill({ contentType: 'text/csv', body: phaseTwoCsv }));
+    await phaseTwo.goto(`${base}?phase=2&duration=all`);
+    await ready(phaseTwo);
+    await phaseTwo.evaluate(() => document.fonts.ready);
+    // Wide and tablet tables stretch to fit; phones scroll at their intrinsic width.
+    for (const width of [1280, 768, 390]) {
+      await phaseTwo.setViewportSize({ width, height: 900 }); // A tall viewport leaves the navigation controls in reach.
+      const columns = () => phaseTwo.locator('#thead th').evaluateAll(cells => cells.map(cell => {
+        const { x, width } = cell.getBoundingClientRect();
+        return { x, width };
+      }));
+      const before = await columns();
+      await phaseTwo.locator('#st-prev').click();
+      assert.ok((await rows(phaseTwo)).every(row => row.delta === 'new'));
+      assert.deepEqual(await columns(), before, 'new entrants preserve every column boundary');
+      await phaseTwo.locator('#standings').focus();
+      await phaseTwo.keyboard.press('ArrowRight');
+      assert.ok((await rows(phaseTwo)).every(row => row.delta === '—'));
+      assert.deepEqual(await columns(), before, 'keyboard navigation back preserves every column boundary');
+    }
+    await phaseTwo.close();
+    console.log('Phase two: delta-column boundaries stay fixed when new appears and disappears on desktop, tablet, and phone.');
+
     // Three six-hourly runs after the scoring cutoff. Beta overtakes Alpha,
     // Gamma also passes Alpha, New enters, and Missing has no sortable score.
     const times = ['2026-10-01T00:00:00Z', '2026-10-01T06:00:00Z', '2026-10-01T12:00:00Z'];
