@@ -17,6 +17,7 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     const about = page.locator('#leaderboard-about');
     const summary = about.locator('summary');
     const initialURL = page.url();
+    assert.equal(await page.locator('label:has(#pool-combined) > span').innerText(), 'Combined');
     assert.equal(await about.getAttribute('open'), '');
     await summary.focus();
     await page.keyboard.press('Enter');
@@ -111,6 +112,16 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
         assert.ok(Math.abs(box.y - boxes[0].y) <= 0.5);
         assert.ok(box.x >= 0 && box.x + box.width <= width + 0.5);
       }
+      for (let i = 1; i < boxes.length; i++) {
+        const gap = boxes[i].x - (boxes[i - 1].x + boxes[i - 1].width);
+        // Groups stay adjacent instead of distributing spare width between them.
+        assert.ok(gap <= 5); // The intended 4px gap plus 1px for rounding.
+      }
+      assert.equal(await phone.locator('label:has(#pool-combined) > span').innerText(), 'Comb');
+      assert.equal(await phone.getByRole('radio', { name: 'Combined', exact: true }).count(), 1);
+      const aboutBox = await phone.locator('#leaderboard-about summary').boundingBox();
+      // Toolbar padding plus the compact section gap leaves less than 20px before About.
+      assert.ok(aboutBox.y - (boxes[0].y + boxes[0].height) <= 20);
     }
     await phone.locator('#leaderboard-about summary').tap();
     assert.equal(await phone.locator('#phase-one-summary').isVisible(), true);

@@ -132,14 +132,17 @@ h1 {
 @media (max-width: 39.99rem) {
   .topbar { padding-block: 0.45rem; gap: 0.35rem; }
   .topbar h1 { font-size: 1.6rem; min-width: 0; }
+  /* Leave 8px after the toolbar instead of the usual 28px section gap. */
+  .topbar + header { margin-top: -1.25rem; }
 }
 /* Keep switches compact until the full labels fit together at tablet width. */
 @media (max-width: 47.99rem) {
-  .topbar-right { flex: 1 1 100%; justify-content: space-between; gap: 0.35rem; margin-left: 0; }
+  .topbar-right { flex: 1 1 100%; justify-content: flex-start; gap: 4px; margin-left: 0; }
   .topbar .seg { grid-template-columns: auto; gap: 0; }
   .topbar .seg-label { display: none; }
-  .topbar .opts { flex-wrap: nowrap; }
-  .topbar .opts span { display: flex; align-items: center; min-height: 36px; padding: 0.3rem 0.125rem; font-size: var(--step--2); }
+  .topbar .opts { flex-wrap: nowrap; padding: 1px; gap: 1px; }
+  .topbar .opts label > span { display: flex; align-items: center; min-height: 36px; padding: 0.3rem 3px; }
+  .topbar .combined-suffix { display: none; }
 }
 .controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
 .controls .opts { flex-wrap: wrap; }
@@ -165,7 +168,7 @@ h1 {
 }
 .opts label { position: relative; cursor: pointer; }
 .opts input { position: absolute; opacity: 0; pointer-events: none; }
-.opts span {
+.opts label > span {
   display: block;
   padding: 0.3rem 0.7rem;
   border-radius: 5px;
@@ -173,7 +176,7 @@ h1 {
   color: var(--ink-2);
   white-space: nowrap;
 }
-.opts label:hover span { background: var(--wash); }
+.opts label:hover > span { background: var(--wash); }
 .opts input:checked + span { background: var(--ink); color: var(--bg); }
 .opts input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 1px; }
 /* Dimmed until the data loads, or if it fails to. */
@@ -477,7 +480,7 @@ footer b { color: var(--ink); font-weight: 600; }
       <div class="seg" role="radiogroup" aria-labelledby="l-pool" id="pool-seg">
         <span class="seg-label" id="l-pool">Pool</span>
         <div class="opts">
-          <label><input type="radio" disabled name="pool" id="pool-combined" value="combined"><span>Combined</span></label>
+          <label><input type="radio" disabled name="pool" id="pool-combined" value="combined" aria-label="Combined"><span>Comb<span class="combined-suffix">ined</span></span></label>
           <label><input type="radio" disabled name="pool" id="pool-pub" value="pub"><span>Public</span></label>
           <label><input type="radio" disabled name="pool" id="pool-held" value="held"><span>Held-out</span></label>
         </div>
