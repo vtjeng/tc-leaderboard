@@ -828,12 +828,15 @@ footer b { color: var(--ink); font-weight: 600; }
   // The judge published no runs from Jun 14 to Jun 21, 2026. Lines break at
   // any gap longer than GAP_MS rather than drawing a slope through it.
   const GAP_MS = DAY_MS;
-  function gapPath(line, pts) {
+  function gapPath(line, pts, end) {
     const segments = [[]];
     pts.forEach((pt, i) => {
       if (i > 0 && pt.t - pts[i - 1].t > GAP_MS) segments.push([]);
       segments[segments.length - 1].push(pt);
     });
+    // Carry only the final run's known value forward; historical gaps stay open.
+    const last = pts[pts.length - 1];
+    if (last?.v != null && end > last.t) segments[segments.length - 1].push({ ...last, t: end });
     return segments.map((seg) => line(seg) ?? '').join('');
   }
 
@@ -1230,7 +1233,8 @@ footer b { color: var(--ink); font-weight: 600; }
 
   function computeView() {
     const metric = displayMetric(state.metric);
-    const [i0, i1] = runsIn(currentWindow());
+    const timeWindow = currentWindow();
+    const [i0, i1] = runsIn(timeWindow);
     const visible = snapshots.slice(i0, i1 + 1);
     const teams = new Set();
     visible.forEach((s) => s.byTeam.forEach((_, team) => teams.add(team)));
@@ -1252,7 +1256,10 @@ footer b { color: var(--ink); font-weight: 600; }
       const max = metricMax(metric, r, state.pool);
       if (Number.isFinite(max)) maximum = Math.max(maximum ?? max, max);
     }));
-    view = { metric, maximum, i0, visible, series, t0: visible[0].t, t1: visible[visible.length - 1].t };
+    const last = snapshots[snapshots.length - 1].t;
+    const present = new Date(Math.max(Date.now(), +last));
+    const t1 = state.end == null && timeWindow[1] === +last ? present : visible[visible.length - 1].t;
+    view = { metric, maximum, i0, visible, series, present, t0: visible[0].t, t1 };
   }
 
   function renderFilters() {
@@ -1437,7 +1444,7 @@ footer b { color: var(--ink); font-weight: 600; }
       .attr('width', W - margin.left - margin.right).attr('height', H - margin.top - margin.bottom);
     const plot = g.append('g').attr('clip-path', 'url(#plot-clip)');
     const line = d3.line().defined((d) => d.v != null).x((d) => x(d.t)).y((d) => y(d.v)).curve(d3.curveStepAfter);
-    const paths = new Map([...view.series].map(([team, pts]) => [team, gapPath(line, pts)]));
+    const paths = new Map([...view.series].map(([team, pts]) => [team, gapPath(line, pts, view.t1)]));
     const context = [...paths].filter(([team]) => !state.highlight.has(team));
     const focus = [...paths].filter(([team]) => state.highlight.has(team));
     plot.append('g').selectAll('path').data(context).join('path')
@@ -1479,6 +1486,8 @@ footer b { color: var(--ink); font-weight: 600; }
         d += `H${x(b.t)}`;
         open = true;
       }
+      const last = pts[pts.length - 1];
+      if (last?.v != null && view.t1 > last.t) d += `M${x(last.t)},${y(last.v)}H${x(view.t1)}`;
       return d;
     };
     plot.append('g').selectAll('path').data(context).join('path')
@@ -1568,7 +1577,7 @@ footer b { color: var(--ink); font-weight: 600; }
     }));
     let hi = 0;
     series.forEach((pts) => pts.forEach(({ v }) => { if (v != null && v > hi) hi = v; }));
-    const x = d3.scaleTime().domain([snapshots[0].t, snapshots[snapshots.length - 1].t]).range([margin.left, W - margin.right]);
+    const x = d3.scaleTime().domain([snapshots[0].t, view.present]).range([margin.left, W - margin.right]);
     const y = d3.scaleLinear().domain(m.domain ?? [0, hi || 1]).range([bottom, top]);
     const line = d3.line().defined((d) => d.v != null).x((d) => x(d.t)).y((d) => y(d.v)).curve(d3.curveStepAfter);
 
@@ -1578,10 +1587,10 @@ footer b { color: var(--ink); font-weight: 600; }
       .attr('x', (d) => x(d)).attr('y', H - 4).attr('text-anchor', 'middle').text(xFormat);
     const all = [...series];
     context.selectAll('path').data(all.filter(([team]) => !state.highlight.has(team))).join('path')
-      .attr('d', ([, pts]) => gapPath(line, pts)).attr('fill', 'none')
+      .attr('d', ([, pts]) => gapPath(line, pts, view.present)).attr('fill', 'none')
       .style('stroke', 'var(--context)').attr('stroke-width', 1);
     focus.selectAll('path').data(all.filter(([team]) => state.highlight.has(team))).join('path')
-      .attr('data-team', ([team]) => team).attr('d', ([, pts]) => gapPath(line, pts)).attr('fill', 'none')
+      .attr('data-team', ([team]) => team).attr('d', ([, pts]) => gapPath(line, pts, view.present)).attr('fill', 'none')
       .style('stroke', ([team]) => seriesPaint(team, miniSvg)).attr('stroke-width', 1.25);
 
     // Dim the history outside the window so the window reads as a lens.
@@ -2607,6 +2616,12 @@ footer b { color: var(--ink); font-weight: 600; }
           renderAll();
           writeUrl(); // a team or pinned run may have left the data
         }
+      } else if (snapshots.length && state.end == null && !drag) {
+        // Advance the live lines to the present even without a new scoring run.
+        hideHover();
+        computeView();
+        renderChart();
+        renderMini();
       }
     } catch {
       // Keep showing the data already loaded; the next tick tries again.

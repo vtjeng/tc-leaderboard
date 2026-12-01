@@ -54,7 +54,9 @@ immediately, run `gh workflow run update.yml`.
 `index.html` loads the CSV directly from GitHub's `main` branch and charts one
 metric per team over time. Data updates need no dashboard deployment. The page
 checks for new data every five minutes and when the reader returns to the tab
-or window. Conditional requests reuse the cached CSV when it has not changed.
+or window. Live lines carry the last known score forward to the present in the
+chart and overview; hover labels retain the actual scoring-run time. Conditional
+requests reuse the cached CSV when it has not changed.
 GitHub's raw-file response currently advertises a five-minute cache lifetime,
 so even a hard refresh does not guarantee an immediate update after a commit.
 
@@ -195,6 +197,11 @@ mapping and the distinction between zero, missing, and provisional scores.
 `tests/tooltips.cjs` checks the composite formula, introductory component help,
 immediate tooltips with mouse, keyboard and touch, dismissal, viewport bounds,
 and tablet table width. Run it with the same server.
+
+`tests/latest.cjs` checks that live lines reach the present in both phases,
+including the overview, refreshes without new data, real scoring-run timestamps,
+historical gaps, zero and missing scores, frozen windows, and phone layouts.
+Run it with the same server.
 
 The italic Atkinson Hyperlegible Next face used for scoring variables is bundled
 in `fonts/` and preloaded. It is the Latin WOFF2 variable font (weights 400–700)
