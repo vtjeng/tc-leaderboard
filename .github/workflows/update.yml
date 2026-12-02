@@ -1,4 +1,5 @@
 name: Update data
+run-name: ${{ inputs.watch_id && format('Source watch {0}', inputs.watch_id) || 'Update data' }}
 
 on:
   schedule:
@@ -9,6 +10,11 @@ on:
     # so new data does not depend on Cloudflare deploying the dashboard.
     - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
+    inputs:
+      watch_id:
+        description: Correlation ID supplied by the source watcher
+        required: false
+        type: string
 
 concurrency:
   group: update
@@ -16,6 +22,7 @@ concurrency:
 
 jobs:
   update:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     permissions:
       contents: write

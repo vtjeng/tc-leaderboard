@@ -1,0 +1,24 @@
+# Leaderboard source watcher
+
+Checks the three upstream judge data paths every five minutes and dispatches
+`.github/workflows/update.yml` only when their latest commits change.
+A SQLite Durable Object keeps a persistent lease, pending dispatch correlation,
+and the last successfully processed version. Failed runs back off up to an hour.
+An ambiguous dispatch waits 30 minutes before retrying. Duplicate rebuilds are safe.
+An initial activation runs one rebuild to establish the baseline.
+
+## Operations
+
+Worker: `tc-leaderboard-watch`. Read-only health: `GET /status`.
+Set Worker secret `GITHUB_TOKEN` to a fine-grained token for only
+`vtjeng/tc-leaderboard`, with Actions read/write. Never commit it.
+Public upstream commit metadata is fetched without authentication.
+Token expiration or rate limits appear in the status error and Workers logs.
+
+Run tests: `node --test watcher/core.test.mjs`.
+Deploy from this directory: `npx wrangler deploy`.
+The initial deployment is uploaded through the Cloudflare API from these exact
+modules; automatic Git builds for this separate Worker are not configured yet.
+Preview URLs are disabled because previews must not dispatch production jobs.
+The existing GitHub 15-minute fallback is retained until the first end-to-end
+watcher run succeeds; then reduce it to a daily fallback.
