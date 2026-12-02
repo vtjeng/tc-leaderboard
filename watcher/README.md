@@ -12,7 +12,8 @@ An initial activation runs one rebuild to establish the baseline.
 Worker: `tc-leaderboard-watch`. Read-only health: `GET /status`.
 Set Worker secret `GITHUB_TOKEN` to a fine-grained token for only
 `vtjeng/tc-leaderboard`, with Actions read/write. Never commit it.
-Public upstream commit metadata is fetched without authentication.
+Public upstream commit metadata is fetched with the same token to avoid shared-IP
+unauthenticated API rate limits. This requires no upstream write access.
 Token expiration or rate limits appear in the status error and Workers logs.
 
 Run tests: `node --test watcher/core.test.mjs`.
