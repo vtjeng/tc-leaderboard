@@ -9,13 +9,16 @@ export async function github(path, token, options = {}) {
       ...(token ? { Authorization: "Bearer " + token } : {}), ...options.headers },
     signal: AbortSignal.timeout(15000)
   });
-  if (!response.ok) throw new Error("GitHub " + response.status + " for " + path);
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error("GitHub " + response.status + " for " + path + ": " + (detail.message || response.statusText));
+  }
   return response.status === 204 ? null : response.json();
 }
-export async function fingerprint() {
+export async function fingerprint(token) {
   // File-specific commit IDs detect edits AND reverted edits; all history is rebuilt.
   const versions = await Promise.all(PATHS.map(async path => {
-    const commits = await github("davidbau/mazesofmenace/commits?per_page=1&path=" + encodeURIComponent(path));
+    const commits = await github("davidbau/mazesofmenace/commits?per_page=1&path=" + encodeURIComponent(path), token);
     if (!commits[0]?.sha) throw new Error("No upstream history for " + path);
     return commits[0].sha;
   }));
@@ -53,7 +56,7 @@ export async function tick(state, save, token, api = github, source = fingerprin
     }
   }
   if ((state.retryAfter || 0) > now) return "backoff";
-  const version = await source();
+  const version = await source(token);
   state.observed = version;
   if (version === state.processed) { await save(state); return "unchanged"; }
   const id = crypto.randomUUID();
