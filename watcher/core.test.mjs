@@ -32,3 +32,18 @@ test("ambiguous failed dispatch retains correlation for restart",async()=>{
 test("missing credential never dispatches",async()=>{
  await assert.rejects(tick({},async()=>{},"",async()=>{},async()=>"v1",now),/Missing/);
 });
+
+test("source reads authenticate all watched paths", async () => {
+ const original = globalThis.fetch;
+ const calls = [];
+ globalThis.fetch = async (url, options) => {
+   calls.push({url, authorization: options.headers.Authorization});
+   return Response.json([{sha: "source-commit"}]);
+ };
+ try {
+   const { fingerprint } = await import("./core.mjs");
+   assert.equal(await fingerprint("test-token"), "source-commit:source-commit:source-commit");
+   assert.equal(calls.length, 3);
+   assert.ok(calls.every(c => c.authorization === "Bearer test-token"));
+ } finally { globalThis.fetch = original; }
+});
