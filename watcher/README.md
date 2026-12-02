@@ -21,5 +21,6 @@ Deploy from this directory: `npx wrangler deploy`.
 The initial deployment is uploaded through the Cloudflare API from these exact
 modules; automatic Git builds for this separate Worker are not configured yet.
 Preview URLs are disabled because previews must not dispatch production jobs.
-The existing GitHub 15-minute fallback is retained until the first end-to-end
-watcher run succeeds; then reduce it to a daily fallback.
+GitHub retains a daily fallback at 04:17 UTC (`17 4 * * *`), plus manual dispatch.
+The first correlated source-watch run succeeded on December 2, 2026:
+https://github.com/vtjeng/tc-leaderboard/actions/runs/46802426695
