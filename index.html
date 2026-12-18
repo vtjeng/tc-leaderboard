@@ -148,8 +148,9 @@ h1 {
   .topbar .opts label > span { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0.3rem 3px; }
   .topbar .combined-suffix { display: none; }
 }
-.controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: end; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; }
 .controls .opts { flex-wrap: wrap; }
+#phase-two-metric-options label > span { padding-inline: 0.35rem; }
 .metric-options-frame { display: grid; min-width: 0; }
 /* The shared frame reserves layout space; each visible outline fits its buttons. */
 .metric-options-frame > .opts { grid-area: 1 / 1; justify-self: start; align-self: start; max-width: 100%; align-content: start; }
@@ -384,18 +385,21 @@ th .sort .col-label::after { content: "\2009\25BE"; visibility: hidden; }
 th[aria-sort] .sort .col-label::after { visibility: visible; }
 th[aria-sort="ascending"] .sort .col-label::after { content: "\2009\25B4"; }
 
-/* A shared heading and an unbroken component band show the correctness sum.
+/* Group each phase-two total with its shaded components.
    Compact spacing keeps the full phase-two table visible on smaller desktops. */
-.phase-two-table :is(th, td) { padding-inline: 0.2rem; }
+.phase-two-table { --cell-pad: 0.15rem; }
+.phase-two-table :is(th, td) { padding-inline: var(--cell-pad); }
 /* Include cell padding so “new” fits without widening the delta column. */
-.phase-two-table :is(th, td).rank-delta { width: calc(3ch + 0.4rem); min-width: calc(3ch + 0.4rem); }
+.phase-two-table :is(th, td).rank-delta { width: calc(3ch + 2 * var(--cell-pad)); min-width: calc(3ch + 2 * var(--cell-pad)); }
 .phase-two-table td.rank { width: auto; }
-.correctness-part { background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.score-part { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 thead th.score-formula { text-align: center; }
-.score-formula var, .correctness-sum var { font-family: var(--font-body); font-synthesis: none; padding-inline: 0.08em; }
+/* Keep the component names legible at tablet width. */
+.phase-two-table .col-label { font: 600 var(--step--2)/1 var(--font-body); letter-spacing: 0; text-transform: none; }
+.score-formula var { font-family: var(--font-body); font-synthesis: none; padding-inline: 0.08em; }
 .improvement { color: color-mix(in srgb, var(--good) 70%, var(--ink)); }
 .regression { color: color-mix(in srgb, var(--bad) 70%, var(--ink)); }
-.score-formula .col-label, .correctness-sum .col-label { letter-spacing: 0; text-transform: none; color: var(--ink-2); }
+.score-formula .col-label { color: var(--ink-2); }
 thead th.group { text-align: center; padding-bottom: 0.3rem; }
 td.num, th.num { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
 /* A vertical rule opens every metric column (Points, PRNG, Sessions, Anim,
@@ -521,7 +525,7 @@ footer b { color: var(--ink); font-weight: 600; }
           <ul id="phase-two-notes" class="phase-summary" aria-hidden="true" inert>
             <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
             <li><b>Correctness (<var>C</var>)</b> gives 25 points each to <span id="component-help"></span>. Hover, focus, or tap a component to learn what it measures.</li>
-            <li><b>Maintainability (<var>M</var>)</b> combines <button type="button" class="term-help" data-definition="delta-efficiency">Delta Efficiency</button> and <button type="button" class="term-help" data-definition="diff-readability">Diff Readability</button>. Provisional scores use assumed or carried readability until the revision is evaluated.</li>
+            <li><b>Maintainability (<var>M</var>)</b> awards up to 50 points each for <button type="button" class="term-help" data-definition="delta-efficiency">Delta Efficiency</button> and <button type="button" class="term-help" data-definition="diff-readability">Diff Readability</button>. Underlined readability scores are provisional. The judge uses the last result or assumes 25 points.</li>
             <li>A dash means no score is available yet. See the <a href="https://mazesofmenace.ai/phase-two/">rules</a> and <a href="https://mazesofmenace.ai/leaderboard/phase2/">official leaderboard</a>.</li>
           </ul>
         </div>
@@ -738,22 +742,38 @@ footer b { color: var(--ink); font-weight: 600; }
     startup: { title: 'Startup time', col: 'speed', pooled: false, lowerIsBetter: true, fmt: (v) => fmtInt(Math.round(v)) + ' ms', tick: (v) => fmtInt(v), value: (r) => r.speed_startup_ms },
     permove: { title: 'Time per move', col: 'speed', pooled: false, lowerIsBetter: true, fmt: (v) => v.toFixed(2) + ' ms', tick: (v) => v.toFixed(1), value: (r) => r.speed_per_move_ms },
   };
-  const PHASE_TWO_LABELS = {
-    composite: 'Composite', correctness: 'Correctness', maintainability: 'Maintainability',
-    base: 'Base', livesnap: 'Livesnap', undo: 'Undo/Redo', extension: 'Extension',
-  };
+  const CORRECTNESS_PARTS = [
+    { col: 'base', title: 'Base', label: 'Base' },
+    { col: 'livesnap', title: 'Livesnap', label: 'Live' },
+    { col: 'undo', title: 'Undo/Redo', label: 'Undo' },
+    { col: 'extension', title: 'Extension', label: 'Ext.' },
+  ];
+  const PHASE_TWO_SCORES = [
+    { col: 'composite', title: 'Composite', label: 'Comp.' },
+    { col: 'maintainability', title: 'Maintainability', label: 'Maint.', symbol: 'M', parts: [
+      { col: 'delta-efficiency', title: 'Delta Efficiency', label: 'Efficiency', field: 'code_delta' },
+      // The judge credits provisional points even when the raw readability score is missing.
+      { col: 'diff-readability', title: 'Diff Readability', label: 'Readability', field: 'diff_readability_points' },
+    ] },
+    { col: 'correctness', title: 'Correctness', label: 'Corr.', symbol: 'C', parts: CORRECTNESS_PARTS },
+  ];
+  const PHASE_TWO_GROUPS = PHASE_TWO_SCORES.flatMap(score => [
+    { ...score, metric: score.col, max: 100 },
+    ...(score.parts ?? []).map(part => ({
+      ...part, metric: part.col, component: true, max: 100 / score.parts.length,
+    })),
+  ]);
   const PHASE_TWO_COMPONENT_HELP = {
     base: { title: 'Base NetHack parity', text: '25 points. Match the updated reference NetHack, including its upstream changes and contest bug fixes, screen for screen.' },
     livesnap: { title: 'Livesnap portable state', text: '25 points. Save and restore the complete game state in the specified JSON format at a command boundary, including maps, monsters, objects, the hero, random number generators, and extension state.' },
     undo: { title: 'Undo/Redo', text: '25 points. Roll back or redo up to 100 moves at command boundaries, fast enough for interactive play, with an option to disable undo and a conduct for playing without it.' },
     extension: { title: 'Extension parity', text: '25 points. Implement the JavaScript extension API so the supplied Quendor module runs faithfully on the port.' },
   };
-  const PHASE_TWO_COMPONENTS = new Set(Object.keys(PHASE_TWO_COMPONENT_HELP));
-  for (const [key, title] of Object.entries(PHASE_TWO_LABELS)) {
-    METRICS[key] = { title, col: key, phase: '2', pooled: false,
-      fmt: (v) => v.toFixed(2), domain: [0, PHASE_TWO_COMPONENTS.has(key) ? 25 : 100],
-      value: (r) => key === 'composite' && r.rank_eligible === false ? null
-        : r[PHASE_TWO_COMPONENTS.has(key) ? `${key}_points` : key],
+  for (const { col, title, field, component, max } of PHASE_TWO_GROUPS) {
+    const source = field ?? (component ? `${col}_points` : col);
+    METRICS[col] = { title, col, phase: '2', pooled: false,
+      fmt: (v) => v.toFixed(2), domain: [0, max],
+      value: (r) => col === 'composite' && r.rank_eligible === false ? null : r[source],
     };
   }
   const DEFINITIONS = {
@@ -771,7 +791,7 @@ footer b { color: var(--ink); font-weight: 600; }
     correctness: { title: 'Correctness (C)', text: 'The sum of Base NetHack parity, Livesnap portable state, Undo/Redo, and Extension parity. Each component is worth 25 points, giving a maximum of 100.' },
     'delta-efficiency': { title: 'Delta Efficiency', text: 'Up to 50 points for keeping additions since your phase-one submission small. The judge counts added bytes in the normalized source diff; deletions cost nothing. Up to 256 KiB earns all 50 points, with lower scores for larger additions.' },
     'diff-readability': { title: 'Diff Readability', text: 'Up to 50 points for how easily a code-reading agent can answer questions about your Livesnap, Undo, and Extension changes within a limited budget. Measured weekly. Until a revision has its own result, the judge uses the team’s latest result under the current kit, or assumes 25/50 if none exists.' },
-    maintainability: { title: 'Maintainability (M)', text: 'Combines Delta Efficiency and Diff Readability, out of 100. Provisional scores use assumed or carried readability until the revision is evaluated. It scales correctness in the composite score.' },
+    maintainability: { title: 'Maintainability (M)', text: 'The sum of Delta Efficiency and Diff Readability, each worth up to 50 points. For provisional scores, the judge uses the last readability result or assumes 25 points.' },
     ...PHASE_TWO_COMPONENT_HELP,
   };
   function metricMax(metric, r, pool) {
@@ -1838,10 +1858,6 @@ footer b { color: var(--ink); font-weight: 600; }
     { col: 'sessions', metric: 'sessions', label: 'Sessions' },
     { col: 'anim', metric: 'anim', label: 'Anim' },
   ];
-  const PHASE_TWO_SHORT_LABELS = { composite: 'Comp.', maintainability: 'Maint.', correctness: 'Corr.', livesnap: 'Live', undo: 'Undo', extension: 'Ext.' };
-  // Keep the correctness total beside its four components, after the overall scores.
-  const PHASE_TWO_GROUPS = ['composite', 'maintainability', 'correctness', ...PHASE_TWO_COMPONENTS]
-    .map(key => ({ col: key, metric: key, label: PHASE_TWO_SHORT_LABELS[key] ?? PHASE_TWO_LABELS[key] }));
   const tableGroups = () => state.phase === '2' ? PHASE_TWO_GROUPS : PHASE_ONE_GROUPS;
   // Counts are out of a maximum that is the same for every team in a run (the
   // judge scores all forks on the same sessions), so the header states it once
@@ -1867,8 +1883,11 @@ footer b { color: var(--ink); font-weight: 600; }
   function parseSortKey(key) {
     if (PLAIN_SORT_KEYS.includes(key)) return state.phase === '1' || key === 'team' ? {} : null;
     if (typeof key !== 'string') return null;
-    const [group, pool, ...rest] = key.split('-');
-    return !rest.length && tableGroups().some(g => g.col === group) && hasOwn(POOL_TEXT, pool) ? { group, pool } : null;
+    // Component names such as diff-readability contain a hyphen.
+    const separator = key.lastIndexOf('-');
+    const group = key.slice(0, separator);
+    const pool = key.slice(separator + 1);
+    return separator > 0 && tableGroups().some(g => g.col === group) && hasOwn(POOL_TEXT, pool) ? { group, pool } : null;
   }
   function sortKey(pools) {
     const { key } = state.sort;
@@ -1949,25 +1968,20 @@ footer b { color: var(--ink); font-weight: 600; }
       th('Team', { rowspan: rs, sortAs: 'team' }),
     );
     if (state.phase === '2') {
+      top.append(th('C×M/100', { cls: 'num gstart score-formula', math: true, title: 'Composite = correctness (C) × maintainability (M) / 100. C and M are both out of 100.' }));
+      for (const { col, symbol, parts } of PHASE_TWO_SCORES) {
+        if (!parts) continue;
+        top.append(th(`${symbol} = ${parts.map(part => part.label).join(' + ')}`, {
+          cls: 'group gstart score-formula', math: true, scope: 'colgroup', colspan: 1 + parts.length,
+          title: DEFINITIONS[col].text,
+        }));
+      }
       for (const g of PHASE_TWO_GROUPS) {
-        const component = PHASE_TWO_COMPONENTS.has(g.col);
-        const total = g.col === 'correctness';
         const header = th(g.label, {
-          cls: 'num' + (!component ? ' gstart' : ' correctness-part'),
-          sortAs: `${g.col}-${pools[0]}`, denom: groupMax(snap, g, pools[0]),
-          title: `Sort by ${PHASE_TWO_LABELS[g.col]}`,
+          cls: g.component ? 'num score-part' : 'num gstart',
+          sortAs: `${g.col}-${pools[0]}`, denom: g.max, title: `Sort by ${g.title}`,
         });
-        header.querySelector('button').setAttribute('aria-label', `Sort by ${PHASE_TWO_LABELS[g.col]}`);
-        if (g.col === 'composite') {
-          top.append(th('C×M/100', { cls: 'num gstart score-formula', math: true, title: 'Composite = correctness (C) × maintainability (M) / 100. C and M are both out of 100.' }));
-        } else if (g.col === 'maintainability') {
-          top.append(th('M', { cls: 'num gstart score-formula', math: true, title: 'M = maintainability, out of 100. Combines Delta Efficiency and Diff Readability.' }));
-        } else if (total) {
-          top.append(th(`C = ${PHASE_TWO_GROUPS.filter(g => PHASE_TWO_COMPONENTS.has(g.col)).map(g => g.label).join(' + ')}`, {
-            cls: 'group gstart correctness-sum', math: true, scope: 'colgroup', colspan: 1 + PHASE_TWO_COMPONENTS.size,
-            title: 'C = correctness, out of 100: the sum of four components worth 25 points each.',
-          }));
-        }
+        header.querySelector('button').setAttribute('aria-label', `Sort by ${g.title}`);
         sub.append(header);
       }
       top.append(th('Status', { rowspan: rs, cls: 'gstart' }));
@@ -2019,7 +2033,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const oldTops = new Map([...tbody.rows].map(tr => [tr.dataset.team, tr.getBoundingClientRect().top]));
     const focused = document.activeElement;
     const focusedTeam = tbody.contains(focused) ? focused.closest('tr')?.dataset.team : null;
-    const focusedControl = focused?.matches('a') ? 'a' : '.key';
+    const focusedControl = focused?.matches('a') ? 'a' : focused?.matches('.term-help') ? '.term-help' : '.key';
     const focusedSort = focused?.closest('#thead button')?.dataset.key;
     $('st-time').textContent = fmtTime.format(snap.t);
     renderRunControls();
@@ -2108,8 +2122,20 @@ footer b { color: var(--ink); font-weight: 600; }
           }
           const max = groupMax(snap, g, pool);
           if (max && v != null && !Number.isNaN(v)) td.dataset.tooltip = (td.dataset.tooltip ? td.dataset.tooltip + '\n' : '') + `${fmtInt(v)} ${state.phase === '1' && state.display === 'remaining' ? 'remaining ' : ''}of ${fmtInt(max)} (${fmtPct((v / max) * 100)})`;
-          if (state.phase === '2' && PHASE_TWO_COMPONENTS.has(g.col)) td.classList.add('correctness-part');
+          if (g.component) td.classList.add('score-part');
           else if (k === 0) td.classList.add('gstart');
+          if (g.col === 'diff-readability' && v != null && r.maintainability_status === 'provisional') {
+            const help = document.createElement('button');
+            help.type = 'button';
+            help.className = 'term-help';
+            help.textContent = td.textContent;
+            help.setAttribute('aria-label', `Provisional readability, ${td.textContent} points`);
+            help.dataset.tooltipTitle = r.readability_status === 'stale'
+              ? 'Carried over from an earlier revision' : 'Assumed while awaiting evaluation';
+            help.dataset.tooltip = td.dataset.tooltip;
+            delete td.dataset.tooltip;
+            td.replaceChildren(help);
+          }
         });
       }
       if (state.phase === '2') {
@@ -2144,7 +2170,8 @@ footer b { color: var(--ink); font-weight: 600; }
       tbody.append(tr);
     });
     if (focusedTeam != null) {
-      [...tbody.rows].find(tr => tr.dataset.team === focusedTeam)?.querySelector(focusedControl)?.focus({ preventScroll: true });
+      const row = [...tbody.rows].find(tr => tr.dataset.team === focusedTeam);
+      (row?.querySelector(focusedControl) ?? row?.querySelector('.key'))?.focus({ preventScroll: true });
     } else if (focusedSort) {
       document.querySelector(`#thead button[data-key="${focusedSort}"]`)?.focus({ preventScroll: true });
     }
@@ -2632,18 +2659,20 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   async function main() {
-    for (const [key, title] of Object.entries(PHASE_TWO_LABELS)) {
+    for (const { col: key, title, label: short } of PHASE_TWO_GROUPS) {
       const label = document.createElement('label');
       const input = document.createElement('input');
       input.type = 'radio'; input.name = 'metric'; input.value = key; input.disabled = true;
-      const span = document.createElement('span'); span.textContent = title;
+      input.setAttribute('aria-label', title);
+      const span = document.createElement('span');
+      span.textContent = key === 'delta-efficiency' || key === 'diff-readability' ? short : title;
       label.append(input, span); $('phase-two-metric-options').append(label);
     }
-    [...PHASE_TWO_COMPONENTS].forEach((key, i) => {
-      if (i) $('component-help').append(document.createTextNode(i === PHASE_TWO_COMPONENTS.size - 1 ? ', and ' : ', '));
+    CORRECTNESS_PARTS.forEach(({ col: key, title }, i) => {
+      if (i) $('component-help').append(document.createTextNode(i === CORRECTNESS_PARTS.length - 1 ? ', and ' : ', '));
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'term-help'; button.dataset.component = key;
-      button.textContent = PHASE_TWO_LABELS[key];
+      button.textContent = title;
       button.dataset.definition = key;
       $('component-help').append(button);
     });

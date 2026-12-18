@@ -69,7 +69,7 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     await page.locator('label:has(#phase-two)').click();
     // Formula and variable headers sit directly above their corresponding score columns.
     await page.locator('#standings').scrollIntoViewIfNeeded();
-    assert.equal(await page.locator('#thead tr').first().locator('th.score-formula').allTextContents().then(a => a.join('|')), 'C×M/100|M');
+    assert.equal(await page.locator('#thead th.score-formula').first().textContent(), 'C×M/100');
     const composite = await page.locator('#thead button[data-key="composite-combined"]').boundingBox();
     const formula = await page.locator('#thead th.score-formula').first().boundingBox();
     assert.ok(composite.x >= formula.x && composite.x + composite.width <= formula.x + formula.width);
@@ -91,7 +91,8 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     assert.equal(await page.locator('.table-scroll').evaluate(el => el.scrollWidth <= el.clientWidth), true);
     // A narrow touch viewport checks explanations without hover and edge clamping.
     const touch = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-    await touch.goto(`${base}?phase=2&teams=vtjeng`);
+    // The first published run has assumed readability for vtjeng.
+    await touch.goto(`${base}?phase=2&teams=vtjeng&duration=all&as_of=2026-11-29T17:19Z`);
     await ready(touch);
     // Phone introductions start collapsed; component help remains available on expansion.
     await touch.locator('#leaderboard-about summary').tap();
@@ -106,6 +107,11 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     await touch.locator('[data-definition="diff-readability"]').tap();
     assert.equal(await touchBubble.locator('strong').textContent(), 'Diff Readability');
     assert.match(await touchBubble.textContent(), /Measured weekly/);
+    // Tapping the provisional score explains it without toggling the team's highlight.
+    const team = touch.locator('#tbody tr[data-team="vtjeng"]');
+    await team.locator('[data-score="diff-readability-combined"] button').tap();
+    assert.match(await touchBubble.locator('strong').textContent(), /Assumed/);
+    assert.equal(await team.locator('.key').getAttribute('aria-pressed'), 'true');
     await touch.locator('label:has(#phase-one)').tap();
     await touch.locator('#phase-one-summary [data-definition="playable"]').tap();
     assert.match(await touchBubble.textContent(), /Chromium/);

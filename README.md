@@ -104,9 +104,11 @@ the address bar, so a copied link reproduces the view:
   `team`, `speed`, `playable` or a score and pool such as `points-public`) and
   `dir` (`asc` or `desc`).
 
-- `phase`: `1` (default) or `2`. Phase two uses composite, correctness,
-  maintainability, Base, Livesnap, Undo/Redo, and Extension metrics. Its table
-  retains sorting, highlights, rank changes, and run navigation. The pool and
+- `phase`: `1` (default) or `2`. Phase two shows the composite score and breaks
+  down both totals. Maintainability adds Delta Efficiency and Diff Readability
+  (50 points each). Underlined readability scores use an earlier result or
+  the judge's provisional 25 points. Correctness adds Base, Livesnap, Undo/Redo,
+  and Extension (25 points each). You can sort and chart each component. The pool and
   Matched/Remaining controls apply to phase one only. Switching phases retains
   each phase's settings during the visit; copied links and saved views include
   the selected phase.

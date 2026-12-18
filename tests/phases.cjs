@@ -36,10 +36,12 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     // Both phases have four introductory rows, and inactive content is inert.
     assert.equal(await page.locator('#phase-one-summary > li').count(), 4);
     assert.equal(await page.locator('#phase-two-notes > li').count(), 4);
-    const sumHeader = page.locator('#thead th[scope="colgroup"]');
-    assert.equal(await sumHeader.textContent(), 'C = Base + Live + Undo + Ext.');
-    // The total and four terms share one column group.
-    assert.equal(await sumHeader.getAttribute('colspan'), '5');
+    // Each sum spans its total and the terms that contribute to it.
+    const sums = page.locator('#thead th[scope="colgroup"]');
+    assert.deepEqual(await sums.evaluateAll(els => els.map(el => [el.textContent, el.colSpan])), [
+      ['M = Efficiency + Readability', 3],
+      ['C = Base + Live + Undo + Ext.', 5],
+    ]);
     // Pin the first published run so future data refreshes do not change expectations.
     await page.locator('#range').click();
     await page.locator('label:has(input[name="range"][value="all"])').click();
@@ -53,6 +55,45 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     const missing = page.locator('#tbody tr[data-team="asriniva"]');
     assert.equal(await missing.locator('[data-score="composite-combined"]').textContent(), '—');
     assert.equal(await missing.locator('.rank').textContent(), '');
+    // The first run credits assumed readability even though the raw evaluation is missing.
+    assert.equal(await leader.locator('[data-score="maintainability-combined"]').textContent(), '71.83');
+    await leader.locator('[data-score="diff-readability-combined"] button').hover();
+    assert.match(await page.locator('#help-tooltip').textContent(), /Assumed/);
+    for (const [metric, title, points] of [
+      ['delta-efficiency', 'Delta Efficiency', '46.83'],
+      ['diff-readability', 'Diff Readability', '25.00'],
+    ]) {
+      const score = `[data-score="${metric}-combined"]`;
+      assert.equal(await leader.locator(score).textContent(), points);
+      assert.equal(await missing.locator(score).textContent(), '—');
+      const sort = page.getByRole('button', { name: `Sort by ${title}` });
+      assert.equal(await sort.locator('.denom').textContent(), '/ 50'); // Each contributes half the total.
+      await sort.click();
+      await choose(page, `input[name="metric"][value="${metric}"]`);
+      const shared = await browser.newPage();
+      await shared.goto(page.url());
+      await ready(shared);
+      // A shared view restores both the sort and the chart's 50-point scale.
+      assert.equal(await shared.locator('#thead [aria-sort="descending"] button').getAttribute('data-key'), `${metric}-combined`);
+      assert.equal(await shared.locator('#chart-title').textContent(), title);
+      assert.equal(await shared.locator('#svg text[text-anchor="end"]').last().textContent(), '50');
+      if (metric === 'diff-readability') {
+        // The first evaluated revision earned 37.75 of 50 for a raw 75.5 of 100.
+        const evaluated = new URL(shared.url());
+        evaluated.searchParams.set('as_of', '2026-12-02T16:02Z'); // Just after that run.
+        await shared.goto(evaluated.href);
+        await ready(shared);
+        const readability = shared.locator(`#tbody tr[data-team="vtjeng"] ${score}`);
+        assert.equal(await readability.textContent(), '37.75');
+        assert.equal(await readability.locator('button').count(), 0); // Current scores need no provisional explanation.
+        // The next revision retains those points until its own evaluation.
+        await shared.locator('#standings').press('ArrowRight');
+        assert.equal(await readability.textContent(), '37.75');
+        await readability.locator('button').focus();
+        assert.match(await shared.locator('#help-tooltip').textContent(), /Carried over/);
+      }
+      await shared.close();
+    }
     // Select a different metric and sort, then restore both phases' settings.
     await choose(page, 'input[name="metric"][value="livesnap"]');
     await page.locator('#thead button[data-key="correctness-combined"]').click();
