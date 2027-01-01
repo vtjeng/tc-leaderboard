@@ -5,9 +5,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "triggers": {
-    "crons": [
-      "*/5 * * * *"
-    ]
+    "crons": []
   },
   "durable_objects": {
     "bindings": [
