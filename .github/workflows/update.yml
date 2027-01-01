@@ -2,10 +2,6 @@ name: Update data
 run-name: ${{ inputs.watch_id && format('Source watch {0}', inputs.watch_id) || 'Update data' }}
 
 on:
-  schedule:
-    # Cloudflare checks upstream every five minutes and dispatches on change.
-    # Daily fallback in case the source watcher is unavailable.
-    - cron: "17 4 * * *"
   workflow_dispatch:
     inputs:
       watch_id:
