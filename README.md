@@ -111,6 +111,7 @@ the address bar, so a copied link reproduces the view:
 - `teams`: a comma-separated list of highlighted team names. Colours and bands
   belong to team identities, so selection order does not change their appearance.
 - `plot`: `scatter` for the two-metric plot (absent: one metric over time).
+- `trails`: `hide` leaves out the scatter plot's trails (absent: shown).
 - `x_axis` and `y_axis`: the scatter plot's metrics, named as in `metric`.
   Phase two defaults to `correctness` and `maintainability`, as on the official
   leaderboard; phase one defaults to `points` and `permove`. Choosing the
@@ -162,8 +163,8 @@ legend in place. The stepped chart has the overview strip below it. The scatter
 has the player there instead: the run buttons move up from the standings and
 gain a slider over the selected range. Playback carries on across a switch.
 
-In the scatter, highlighted teams leave a trail that thins and fades with age,
-back to the start of the chart window; pointing at another team shows its
+In the scatter, highlighted teams leave a trail that thins and fades along its
+length, from the dot back to where the team was at the start of the chart window; pointing at another team shows its
 trail. The axes cover every run in the window, so they hold still during
 playback. Metrics with a fixed maximum start at a quarter of it. Teams missing
 either score have no dot, and labels without clear space are hidden until the

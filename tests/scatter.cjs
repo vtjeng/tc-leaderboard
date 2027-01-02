@@ -11,7 +11,7 @@ const csv = `snapshot_ts,team,composite,rank_eligible,correctness,maintainabilit
 2026-12-01T00:00:00Z,Alpha,32,true,40,80,30
 2026-12-01T00:00:00Z,Gamma,,false,60,,20
 2026-12-01T08:00:00Z,Alpha,42,true,60,70,30
-2026-12-01T08:00:00Z,Beta,45,true,90,50,10
+2026-12-01T08:00:00Z,Beta,42.5,true,85,50,10
 2026-12-01T08:00:00Z,Gamma,,false,60,,20
 2026-12-01T16:00:00Z,Alpha,64,true,80,80,40
 2026-12-01T16:00:00Z,Beta,45,true,90,50,10
@@ -89,12 +89,18 @@ const labelsOverlap = page => page.evaluate(() => {
       assert.deepEqual([await page.locator('#x-axis').inputValue(), await page.locator('#y-axis').inputValue()], ['correctness', 'maintainability']);
       assert.equal(await param(page, 'x_axis'), null, 'default axes stay out of the link');
       assert.equal(await param(page, 'plot'), 'scatter');
+      assert.ok(await page.locator('#scatter .axis-title').evaluateAll(els => els.every(el => {
+        const [r, svg] = [el, el.ownerSVGElement].map(e => e.getBoundingClientRect());
+        return r.left >= svg.left && r.right <= svg.right && r.top >= svg.top && r.bottom <= svg.bottom;
+      })), `axis titles are whole at ${width}px`);
       await page.locator('#zoom-fit').click();
       await still('zooming');
       await page.locator('#y-axis').selectOption('diff-readability');
       await still('changing an axis');
       await page.locator('label:has(#scale-log)').click();
       await still('changing the scale');
+      await page.locator('label:has(#trails-hide)').click();
+      await still('hiding trails');
       for (let i = 0; i < 4; i += 1) await page.locator('#tbody .key[aria-pressed="false"]').first().click(); // Enough to overflow the legend.
       await page.evaluate(() => scrollTo(0, 0));
       await still('highlighting more teams');
@@ -143,14 +149,45 @@ const labelsOverlap = page => page.evaluate(() => {
     await page.waitForFunction(() => document.querySelector('#st-scrub').value === '3' && document.querySelector('#st-play').getAttribute('aria-pressed') === 'false');
     await settled(page);
     near((await plot(page)).dots.Alpha, [1, 0.8], 'playback ends at the last run');
-    // The trail thins and fades with age: each of its bands is older than the last.
-    const bands = await page.locator('#scatter .trails path[data-team="Alpha"]').evaluateAll(els => els
-      .map(el => ['data-band', 'stroke-width', 'stroke-opacity'].map(k => +el.getAttribute(k))).sort((a, b) => a[0] - b[0]));
-    // Arrivals at 0, 8 and 16 hours old out of a 24-hour window, in 16 bands.
-    assert.deepEqual(bands.map(b => b[0]), [0, 5, 10]);
-    assert.ok(bands.every((b, i) => !i || (b[1] < bands[i - 1][1] && b[2] < bands[i - 1][2])), JSON.stringify(bands));
+    // A trail tapers over its whole length, late in the window or early, so it
+    // never looks uniform: each band is thinner and fainter than the newer one.
+    const tapers = async label => {
+      const bands = await page.locator('#scatter .trails path[data-team="Alpha"]').evaluateAll(els => els
+        .map(el => [...['data-band', 'stroke-width', 'stroke-opacity'].map(k => +el.getAttribute(k)), el.getTotalLength()]).sort((a, b) => a[0] - b[0]));
+      assert.equal(bands.length, 24, label);
+      assert.ok(bands.every((b, i) => !i || (b[1] < bands[i - 1][1] && b[2] < bands[i - 1][2])), `${label}: ${JSON.stringify(bands)}`);
+      assert.ok(bands.every(b => Math.abs(b[3] - bands[0][3]) < 0.1), `${label}: equal lengths`); // Path measuring is approximate.
+      assert.ok(bands[0][1] >= 4 * bands[23][1] && bands[0][2] >= 4 * bands[23][2], `${label}: a visible difference`);
+    };
+    await tapers('last run');
+    await page.locator('#st-first').click();
+    await page.locator('#st-next').click();
+    await settled(page);
+    await tapers('second run');
+    await page.locator('#st-last').click();
+    await settled(page);
     const trailed = () => page.locator('#scatter .trails path').evaluateAll(els => [...new Set(els.map(el => el.dataset.team))].sort());
     assert.deepEqual(await trailed(), ['Alpha'], 'only highlighted teams have trails');
+
+    // Trails can be hidden, also for a team under the pointer; links keep that.
+    await page.locator('label:has(#trails-hide)').click();
+    assert.deepEqual(await trailed(), []);
+    await page.locator('#scatter .team-dot[data-team="Beta"] circle').hover();
+    assert.equal(await page.locator('#scatter-tip').isVisible(), true);
+    assert.deepEqual(await trailed(), [], 'pointing shows no trail either');
+    await page.locator('#st-prev').click();
+    await settled(page);
+    assert.deepEqual(await trailed(), [], 'nor does a change of run');
+    assert.equal(await param(page, 'trails'), 'hide');
+    await page.reload();
+    await ready(page);
+    assert.deepEqual(await trailed(), []);
+    await page.locator('#trails-hide').focus();
+    await page.keyboard.press('ArrowLeft'); // To Show, by keyboard.
+    assert.deepEqual(await trailed(), ['Alpha']);
+    assert.equal(await param(page, 'trails'), null);
+    await page.locator('#st-last').click();
+    await settled(page);
 
     // The slider by keyboard and by pointer; Escape returns to the last run.
     const scrub = page.locator('#st-scrub');

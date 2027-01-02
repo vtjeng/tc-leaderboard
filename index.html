@@ -413,10 +413,11 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .plot-stack { display: grid; min-width: 0; }
 .plot-stack > * { grid-area: 1 / 1; align-self: start; min-width: 0; }
 .plot-stack > [inert] { visibility: hidden; }
-.axis-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 15rem)); gap: 0.75rem; }
+.axis-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 15rem)) auto; gap: 0.75rem; }
+.axis-pickers .opts { flex-wrap: nowrap; justify-self: start; }
 .axis-pickers .select-wrap { max-width: 15rem; }
-/* Phones: the metric buttons stacked under these wrap to about two pickers' height. */
-@media (max-width: 29.99rem) { .axis-pickers { grid-template-columns: minmax(0, 1fr); } }
+/* Phones: two rows, about the height of the metric buttons stacked under these. */
+@media (max-width: 29.99rem) { .axis-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .axis-pickers select {
   appearance: none; width: 100%; min-height: 36px; padding: 0.45rem 2rem 0.45rem 0.75rem;
   border: 1px solid var(--hairline); border-radius: 7px; background: var(--surface); color: var(--ink);
@@ -669,6 +670,13 @@ footer b { color: var(--ink); font-weight: 600; }
       <div class="axis-pickers" data-plot="scatter" inert>
         <div class="seg"><label class="seg-label" for="y-axis">Y-axis</label><span class="select-wrap"><select id="y-axis" disabled></select></span></div>
         <div class="seg"><label class="seg-label" for="x-axis">X-axis</label><span class="select-wrap"><select id="x-axis" disabled></select></span></div>
+        <div class="seg" role="radiogroup" aria-labelledby="l-trails">
+          <span class="seg-label" id="l-trails">Trails</span>
+          <div class="opts">
+            <label><input type="radio" disabled name="trails" id="trails-show" value="show"><span>Show</span></label>
+            <label><input type="radio" disabled name="trails" id="trails-hide" value="hide"><span>Hide</span></label>
+          </div>
+        </div>
       </div>
       </div>
       <div class="seg" role="radiogroup" aria-labelledby="l-scale">
@@ -1037,7 +1045,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // plot is 'time' (one metric over time) or 'scatter' (one metric against another).
   // xAxis and yAxis are the scatter's metrics. Phase two's match the official
   // leaderboard's plot; phase one's has none, so it sets accuracy against speed.
-  const PHASE_ONE_DEFAULTS = { plot: 'time', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
+  const PHASE_ONE_DEFAULTS = { plot: 'time', trails: 'show', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
   const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
   let DEFAULTS = PHASE_TWO_DEFAULTS;
   // Phase one's remainders run from tens of thousands to zero, which a log
@@ -1085,6 +1093,7 @@ footer b { color: var(--ink); font-weight: 600; }
       setDraggedWindow(...saved.window); // snapped, and live if it reached the latest run
     }
     if (saved.plot === 'time' || saved.plot === 'scatter') state.plot = saved.plot;
+    if (saved.trails === 'show' || saved.trails === 'hide') state.trails = saved.trails;
     if (saved.scale === 'linear' || saved.scale === 'log') state.scale = saved.scale;
     if (isPhaseMetric(saved.metric)) state.metric = saved.metric;
     if (isPhaseMetric(saved.xAxis)) setAxis('xAxis', saved.xAxis);
@@ -1174,7 +1183,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // keeping their own saved view until then.
   let lastForm = null;
   const savedForm = () => JSON.stringify({
-    v: STORE_VERSION, phase: state.phase, plot: state.plot, scale: state.scale, duration: state.duration, end: state.end, metric: state.metric, xAxis: state.xAxis, yAxis: state.yAxis, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
+    v: STORE_VERSION, phase: state.phase, plot: state.plot, trails: state.trails, scale: state.scale, duration: state.duration, end: state.end, metric: state.metric, xAxis: state.xAxis, yAxis: state.yAxis, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
   });
   function save() {
     const form = savedForm();
@@ -1207,7 +1216,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // add to a shared link (utm_source, fbclid, from=...); those are kept as
   // they are. A value of ours that makes no sense falls back to its default.
   // Opening a link does not overwrite the saved view; the next change does.
-  const URL_KEYS = ['phase', 'plot', 'as_of', 'duration', 'utc_end', 'teams', 'metric', 'x_axis', 'y_axis', 'pool', 'sort', 'dir', 'y_range', 'display', 'scale'];
+  const URL_KEYS = ['phase', 'plot', 'as_of', 'duration', 'utc_end', 'teams', 'metric', 'x_axis', 'y_axis', 'pool', 'sort', 'dir', 'y_range', 'display', 'scale', 'trails'];
   // Rounded up: a run at 13:45:39 is written 13:46, at or after it.
   const isoMinute = (ms) => new Date(ceilMinute(ms)).toISOString().slice(0, 16) + 'Z';
   // Date.parse reads a date-time without a zone as local time, but links are
@@ -1251,7 +1260,7 @@ footer b { color: var(--ink); font-weight: 600; }
     // The CSV's own pool names (pub, held) are accepted too, as in sort.
     const pool = word('pool');
     const display = word('display');
-    const linked = { plot: word('plot'), scale: word('scale'), metric: word('metric'), xAxis: word('x_axis'), yAxis: word('y_axis'), pool: poolFromUrl(pool), display: display === 'matched' || display === 'remaining' ? display : DEFAULTS.display, asOf: parseUtc(params.get('as_of')) };
+    const linked = { plot: word('plot'), scale: word('scale'), trails: word('trails'), metric: word('metric'), xAxis: word('x_axis'), yAxis: word('y_axis'), pool: poolFromUrl(pool), display: display === 'matched' || display === 'remaining' ? display : DEFAULTS.display, asOf: parseUtc(params.get('as_of')) };
     if (params.has('duration')) linked.duration = parseDuration(word('duration'));
     if (params.has('utc_end')) linked.end = parseUtc(params.get('utc_end'));
     if (params.has('y_range')) linked.yRange = params.get('y_range').split(',').map((v) => v.trim() ? Number(v) : NaN);
@@ -1311,6 +1320,7 @@ footer b { color: var(--ink); font-weight: 600; }
     if (state.end != null) put('utc_end', isoMinute(state.end));
     if (state.metric !== DEFAULTS.metric) put('metric', state.metric);
     if (state.plot !== DEFAULTS.plot) put('plot', state.plot);
+    if (state.trails !== DEFAULTS.trails) put('trails', state.trails);
     if (state.xAxis !== DEFAULTS.xAxis) put('x_axis', state.xAxis);
     if (state.yAxis !== DEFAULTS.yAxis) put('y_axis', state.yAxis);
     if (state.pool !== DEFAULTS.pool) put('pool', POOL_URL[state.pool]);
@@ -1469,7 +1479,7 @@ footer b { color: var(--ink); font-weight: 600; }
   function renderFilters() {
     showPlotControls();
     $(isLog() ? 'scale-log' : 'scale-linear').checked = true;
-    for (const name of ['phase', 'plot', 'metric', 'pool', 'display']) {
+    for (const name of ['phase', 'plot', 'trails', 'metric', 'pool', 'display']) {
       document.querySelectorAll(`input[name="${name}"]`).forEach((el) => { el.checked = el.value === state[name]; });
     }
     for (const [id, axis] of AXIS_PICKERS) {
@@ -2173,10 +2183,11 @@ footer b { color: var(--ink); font-weight: 600; }
       const before = old.get(team);
       dots.set(team, {
         team, at, to, now: moves && before ? before.now : to, place: before?.place, on: state.highlight.has(team),
-        path: (scatterScores.byTeam.get(team) ?? []).filter(p => p.t < +shown.t).map(p => ({ t: p.t, at: [x(p.x), y(p.y)] })),
+        path: (scatterScores.byTeam.get(team) ?? []).filter(p => p.t < +shown.t).map(p => [x(p.x), y(p.y)])
+          .filter((p, i, all) => !i || p[0] !== all[i - 1][0] || p[1] !== all[i - 1][1]), // where it has been, without the waits
       });
     });
-    scatter = { frame, dots, W, H, mx, my, shown, inside, baseX, baseY, span: Math.max(1, view.visible[view.visible.length - 1].t - view.visible[0].t) };
+    scatter = { frame, dots, W, H, mx, my, shown, inside, baseX, baseY };
 
     scatterSvg.interrupt('move').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H)
       .classed('is-zoomed', transform.k > 1);
@@ -2213,9 +2224,15 @@ footer b { color: var(--ink); font-weight: 600; }
       line(v, left, y(v), left + side, y(v));
       text(label, left - 8, y(v), 'end').attr('dy', '0.32em');
     }
-    const axisTitle = m => m.title + (m.unit ? ` (${m.unit})` : '') + (m.lowerIsBetter ? ', lower is better' : '');
-    text(axisTitle(mx), left + side / 2, H - 6, 'middle').attr('class', 'axis-title');
-    text(axisTitle(my), 0, 0, 'middle').attr('class', 'axis-title')
+    const axisTitle = (m, px, py) => {
+      const name = m.title + (m.unit ? ` (${m.unit})` : '');
+      const title = text(name + (m.lowerIsBetter ? ', lower is better' : ''), px, py, 'middle').attr('class', 'axis-title');
+      // On narrow phones only the name fits beside the plot.
+      if (title.node().getComputedTextLength() > side + 16) title.text(name);
+      return title;
+    };
+    axisTitle(mx, left + side / 2, H - 6);
+    axisTitle(my, 0, 0)
       .attr('transform', `translate(${left - 46},${top + side / 2}) rotate(-90)`);
 
     // Highlighted teams are drawn last, above the grey ones.
@@ -2236,7 +2253,6 @@ footer b { color: var(--ink); font-weight: 600; }
     teams.select('text').style('visibility', d => d.place ? null : 'hidden') // (still measurable)
       .attr('x', d => d.place?.dx).attr('y', d => d.place?.dy);
 
-    drawScatterTrails();
     moveScatter();
     if (moves) {
       const from = new Map(list.map(d => [d.team, d.now]));
@@ -2305,42 +2321,55 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   // Highlighted teams keep their trails; a grey team shows one under the
-  // pointer. A trail is a stack of bands by age, as a share of the window:
-  // wide and solid at the dot, thin and faint at the window's start.
-  const TRAIL_BANDS = 16;
-  function drawScatterTrails() {
-    const trails = [...scatter.dots.values()].filter(d => d.on || d.team === scatterTeam);
-    const bands = trails.flatMap(d => {
-      const paths = new Map();
-      for (let i = 1; i < d.path.length; i += 1) {
-        const [a, b] = [d.path[i - 1], d.path[i]];
-        if (a.at[0] === b.at[0] && a.at[1] === b.at[1]) continue;
-        const band = Math.min(TRAIL_BANDS - 1, Math.floor((scatter.shown.t - b.t) / scatter.span * TRAIL_BANDS));
-        paths.set(band, `${paths.get(band) ?? `M${a.at}`}L${b.at}`);
+  // pointer. A trail tapers along its own length, from wide and solid at the
+  // dot to thin and faint where the team was at the window's start. It is cut
+  // into equal lengths, each with one width and opacity.
+  const TRAIL_BANDS = 24;
+  function trailBands(d) {
+    const points = [...d.path, d.now].reverse(); // newest first
+    const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+    const size = d3.sum(lengths) / TRAIL_BANDS;
+    if (!size) return [];
+    const bands = [`M${points[0]}`];
+    let room = size; // left in the current band
+    lengths.forEach((length, i) => {
+      const [a, b] = [points[i], points[i + 1]];
+      let done = 0;
+      while (length - done > room && bands.length < TRAIL_BANDS) {
+        done += room;
+        const cut = [0, 1].map(k => a[k] + (b[k] - a[k]) * done / length);
+        bands[bands.length - 1] += `L${cut}`;
+        bands.push(`M${cut}`);
+        room = size;
       }
-      // The newest band runs on to the dot, wherever that is on its way.
-      const last = d.path[d.path.length - 1];
-      if (last && !paths.has(0)) paths.set(0, `M${last.at}`);
-      return [...paths].map(([band, path]) => ({ d, band, path }));
-    }).sort((a, b) => b.band - a.band);
+      room -= length - done;
+      if (length > done) bands[bands.length - 1] += `L${b}`;
+    });
+    return bands.map((path, band) => ({ d, band, path }));
+  }
+  function drawScatterTrails() {
+    const shown = state.trails === 'show' ? [...scatter.dots.values()] : [];
+    const bands = shown.filter(d => d.on || d.team === scatterTeam).flatMap(trailBands).sort((a, b) => b.band - a.band);
+    // Most of the fade comes soon after the dot, so older loops recede.
+    const fade = (b, from, to) => from + (to - from) * (b.band / (TRAIL_BANDS - 1)) ** 0.6;
+    const pointed = b => b.d.team === scatterTeam;
     scatterSvg.select('.trails').selectAll('path').data(bands, b => `${b.d.team}/${b.band}`).join('path').order()
       .attr('data-team', b => b.d.team).attr('data-band', b => b.band).attr('fill', 'none').attr('d', b => b.path)
       .style('stroke', b => b.d.on ? seriesPaint(b.d.team, scatterSvg) : 'var(--ink-2)')
-      .attr('stroke-width', b => (3.5 - 2.75 * b.band / (TRAIL_BANDS - 1)) * (b.d.team === scatterTeam ? 1.4 : 1))
-      .attr('stroke-opacity', b => Math.min(1, 0.85 - 0.7 * b.band / (TRAIL_BANDS - 1) + (b.d.team === scatterTeam ? 0.15 : 0)))
+      .attr('stroke-width', b => fade(b, 4, 0.75) * (pointed(b) ? 1.4 : 1))
+      .attr('stroke-opacity', b => fade(b, 0.9, 0.1) + (pointed(b) ? 0.1 : 0))
       .attr('stroke-linejoin', 'round');
   }
   function moveScatter() {
     scatterSvg.selectAll('g.team-dot').attr('transform', d => `translate(${d.now})`)
       .style('display', d => scatter.inside(d.now) ? null : 'none');
-    scatterSvg.select('.trails').selectAll('path[data-band="0"]').attr('d', b => `${b.path}L${b.d.now}`);
+    drawScatterTrails();
   }
 
   function setScatterTeam(team) {
     if (team === scatterTeam) return;
     scatterTeam = team;
     drawScatterTrails();
-    moveScatter();
     showScatterTip();
   }
   function showScatterTip() {
@@ -2987,7 +3016,7 @@ footer b { color: var(--ink); font-weight: 600; }
     phaseViews.set(state.phase, { ...state, highlight: new Set(state.highlight) });
     const highlights = new Set(state.highlight);
     configurePhase(phase);
-    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, scale: null, highlight: highlights }, phaseViews.get(phase), { plot: state.plot });
+    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, scale: null, highlight: highlights }, phaseViews.get(phase), { plot: state.plot, trails: state.trails });
     setSnapshots(phaseRuns[phase]);
     hideHover();
     renderLatestRun();
@@ -3082,8 +3111,8 @@ footer b { color: var(--ink); font-weight: 600; }
     wireHelpTooltips();
     document.querySelectorAll('.opts input').forEach((el) => {
       el.addEventListener('change', () => {
-        // Playback carries on in the other plot.
-        if (el.name === 'plot') { state.plot = el.value; hideHover(); renderAll(); commit(); return; }
+        // Playback carries on in the other plot, and with or without trails.
+        if (el.name === 'plot' || el.name === 'trails') { state[el.name] = el.value; hideHover(); renderAll(); commit(); return; }
         stopPlayback();
         if (el.name === 'phase') { switchPhase(el.value); return; }
         state[el.name] = el.value;
