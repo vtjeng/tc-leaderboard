@@ -520,7 +520,7 @@ footer b { color: var(--ink); font-weight: 600; }
 <body class="loading">
 <main class="wrap">
   <div class="sentinel" id="top-sentinel"></div>
-  <div class="topbar" id="topbar">
+  <div class="topbar" id="topbar" data-phase="2">
     <h1>Teleport Leaderboard</h1>
     <div class="topbar-right">
       <div class="seg" role="radiogroup" aria-labelledby="l-pool" id="pool-seg">
@@ -553,13 +553,13 @@ footer b { color: var(--ink); font-weight: 600; }
       <div class="about-copy">
         <p class="dek">Unofficial history of the <a href="https://mazesofmenace.ai/leaderboard/">Teleport Coding Challenge leaderboard</a>, rebuilt from <a href="https://github.com/davidbau/mazesofmenace">the judge's commits</a> for both contest phases.</p>
         <div class="phase-notes" id="scoring-notes">
-          <ul id="phase-one-summary" class="phase-summary">
+          <ul id="phase-one-summary" class="phase-summary" aria-hidden="true" inert>
             <li><button type="button" class="term-help" data-definition="points">Points</button>, <button type="button" class="term-help" data-definition="prng">PRNG</button>, <button type="button" class="term-help" data-definition="sessions">Sessions</button>, and <button type="button" class="term-help" data-definition="anim">Anim</button> compare each port with the original C game.</li>
             <li><button type="button" class="term-help" data-definition="show">Show</button> switches between matched and remaining values; fewer remaining is better.</li>
             <li><button type="button" class="term-help" data-definition="pool">Pool</button> applies to chart and table. Combined adds the 44 public and 44 held-out sessions.</li>
             <li><button type="button" class="term-help" data-definition="speed">Speed</button> and <button type="button" class="term-help" data-definition="playable">Playable</button> are additional checks; official ranking uses combined points.</li>
           </ul>
-          <ul id="phase-two-notes" class="phase-summary" aria-hidden="true" inert>
+          <ul id="phase-two-notes" class="phase-summary">
             <li><b>Composite</b> = correctness (<var>C</var>) × maintainability (<var>M</var>) / 100. All three scores are out of 100.</li>
             <li><b>Correctness (<var>C</var>)</b> gives 25 points each to <span id="component-help"></span>. Hover, focus, or tap a component to learn what it measures.</li>
             <li><b>Maintainability (<var>M</var>)</b> awards up to 50 points each for <button type="button" class="term-help" data-definition="delta-efficiency">Delta Efficiency</button> and <button type="button" class="term-help" data-definition="diff-readability">Diff Readability</button>. Underlined readability scores are provisional. The judge uses the last result or assumes 25 points.</li>
@@ -581,7 +581,7 @@ footer b { color: var(--ink); font-weight: 600; }
       <div class="seg" role="radiogroup" aria-labelledby="l-metric">
         <span class="seg-label" id="l-metric">Metric</span>
         <div class="metric-options-frame">
-        <div class="opts phase-options" id="metric-options">
+        <div class="opts phase-options" id="metric-options" aria-hidden="true" inert>
           <label><input type="radio" disabled name="metric" id="metric-points" value="points"><span>Points</span></label>
           <label><input type="radio" disabled name="metric" id="metric-prng" value="prng"><span>PRNG</span></label>
           <label><input type="radio" disabled name="metric" id="metric-sessions" value="sessions"><span>Sessions</span></label>
@@ -589,7 +589,7 @@ footer b { color: var(--ink); font-weight: 600; }
           <label><input type="radio" disabled name="metric" id="metric-startup" value="startup"><span>Startup</span></label>
           <label><input type="radio" disabled name="metric" id="metric-permove" value="permove"><span>Per move</span></label>
         </div>
-        <div class="opts phase-options" id="phase-two-metric-options" aria-hidden="true" inert></div>
+        <div class="opts phase-options" id="phase-two-metric-options"></div>
         </div>
       </div>
       <div class="seg" role="group" aria-labelledby="l-y-axis">
@@ -629,7 +629,7 @@ footer b { color: var(--ink); font-weight: 600; }
       </div>
     </div>
     <div class="card-head">
-      <h2 id="chart-title">Points</h2>
+      <h2 id="chart-title">Composite</h2>
       <p class="sub" id="chart-sub">Loading scoring runs&hellip;</p>
     </div>
     <ul class="legend" id="legend"></ul>
@@ -694,7 +694,7 @@ footer b { color: var(--ink); font-weight: 600; }
     </div>
   </section>
 
-  <footer id="phase-one-notes">
+  <footer id="phase-one-notes" hidden>
     <ul>
       <li>The chart starts at the judge's <a href="https://github.com/davidbau/mazesofmenace/blob/ab5732da9dfdb991cfdaaefc6198751b689b0114/leaderboard/index.html#L532-L542">scoring-rule change on May 5, 2026, 23:55 UTC</a>, as the leaderboard's own sparkline does. The two earlier scoring schemes produced point totals that are not comparable.</li>
       <li>When the judge cannot score a fork, that run carries the fork's last good numbers.</li>
@@ -947,10 +947,10 @@ footer b { color: var(--ink); font-weight: 600; }
   // leaderboard's plot; phase one's has none, so it sets accuracy against speed.
   const PHASE_ONE_DEFAULTS = { duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
   const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
-  let DEFAULTS = PHASE_ONE_DEFAULTS;
+  let DEFAULTS = PHASE_TWO_DEFAULTS;
   const phaseViews = new Map();
   let phaseRuns = { '1': [], '2': [] };
-  const state = { phase: '1', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Set(), pinned: null, yRange: null };
+  const state = { phase: '2', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Set(), pinned: null, yRange: null };
 
   // Object.hasOwn needs Safari 15.4.
   const hasOwn = (obj, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
@@ -1202,7 +1202,7 @@ footer b { color: var(--ink); font-weight: 600; }
 
   function flushUrl() {
     const ours = new Map();
-    if (state.phase === '2') ours.set('phase', '2');
+    if (state.phase === '1') ours.set('phase', '1'); // (phase two is the default)
     const put = (k, v) => ours.set(k, v);
     // A frozen window's own pin is written as its end, which names the same
     // run here and stays the window's in data with a later run before the end.
@@ -3025,7 +3025,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const linkedPhase = URL_KEYS.some(key => params.has(key));
     let savedPhase;
     try { savedPhase = JSON.parse(localStorage.getItem(STORE_KEY) || 'null')?.phase; } catch {}
-    configurePhase((linkedPhase ? params.get('phase') : savedPhase) === '2' ? '2' : '1');
+    configurePhase((linkedPhase ? params.get('phase') : savedPhase) === '1' ? '1' : '2');
     Object.assign(state, DEFAULTS, { sort: { ...DEFAULTS.sort } });
     wire();
     try {

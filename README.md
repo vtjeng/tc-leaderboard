@@ -108,7 +108,7 @@ the address bar, so a copied link reproduces the view:
   `team`, `speed`, `playable` or a score and pool such as `points-public`) and
   `dir` (`asc` or `desc`).
 
-- `phase`: `1` (default) or `2`. Phase two shows the composite score and breaks
+- `phase`: `2` (default) or `1`. Phase two shows the composite score and breaks
   down both totals. Maintainability adds Delta Efficiency and Diff Readability
   (50 points each). Underlined readability scores use an earlier result or
   the judge's provisional 25 points. Correctness adds Base, Livesnap, Undo/Redo,

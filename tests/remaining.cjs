@@ -35,7 +35,7 @@ const hoverLatest = async page => {
       ]).join('\n');
     const defaults = await browser.newPage();
     await defaults.route('**/data/leaderboard.csv', route => route.fulfill({ contentType: 'text/csv', body: csv }));
-    await defaults.goto(base);
+    await defaults.goto(`${base}?phase=1`);
     await ready(defaults);
     assert.equal(await defaults.locator('#display-remaining').isChecked(), true, 'fresh visits default to remaining');
     assert.equal(await defaults.locator('#chart-title').textContent(), 'Points remaining');
@@ -69,7 +69,7 @@ const hoverLatest = async page => {
       await released;
       await route.fulfill({ contentType: 'text/csv', body: csv });
     });
-    await page.goto(`${base}?display=matched&metric=prng&pool=public&teams=Alpha,Perfect,Almost,Missing&duration=all`);
+    await page.goto(`${base}?phase=1&display=matched&metric=prng&pool=public&teams=Alpha,Perfect,Almost,Missing&duration=all`);
     assert.equal(await page.locator('#topbar #display-seg').count(), 1, 'Remaining belongs with the global controls');
     assert.equal(await page.locator('#display-remaining').isDisabled(), true, 'toggle waits for data');
     release();
@@ -162,7 +162,7 @@ const hoverLatest = async page => {
 
     // Every count metric converts a fitted interval using the window's maximum.
     for (const [metric, maximum, expected] of [['points', 4, '1'], ['sessions', 4, '2'], ['anim', 14, '4']]) { // Combined fixture totals: 3+1 points/sessions and 10+4 frames.
-      await page.goto(`${base}?display=matched&metric=${metric}&pool=combined&teams=Alpha&duration=all`);
+      await page.goto(`${base}?phase=1&display=matched&metric=${metric}&pool=combined&teams=Alpha&duration=all`);
       await ready(page);
       await page.locator('#fit-highlighted').click();
       const fitted = await bounds(page);
@@ -174,7 +174,7 @@ const hoverLatest = async page => {
       (await bounds(page)).forEach((v, i) => assert.ok(Math.abs(v - fitted[i]) < 1e-10)); // Only floating-point round-trip error is allowed.
     }
     // Timings keep the same chart and fixed interval even while the table switches.
-    await page.goto(`${base}?display=matched&metric=startup&teams=Alpha&duration=all`);
+    await page.goto(`${base}?phase=1&display=matched&metric=startup&teams=Alpha&duration=all`);
     await ready(page);
     await page.locator('#fit-highlighted').click();
     const speedBounds = await bounds(page);
@@ -184,7 +184,7 @@ const hoverLatest = async page => {
     assert.equal((await hoverLatest(page)).Alpha, '123 ms'); // The fixture's startup timing is independent of the display mode.
 
     // In remaining view, improving runs must tint green even though the number decreases.
-    await page.goto(`${base}?display=remaining&teams=Alpha&duration=all`);
+    await page.goto(`${base}?phase=1&display=remaining&teams=Alpha&duration=all`);
     await ready(page);
     assert.equal(await page.locator('#thead th[aria-sort]').getAttribute('aria-sort'), 'ascending', 'a remaining link defaults to fewest first');
     await page.locator('#st-first').click();
@@ -202,10 +202,10 @@ const hoverLatest = async page => {
     assert.ok(improved[1] > improved[0], 'a smaller remaining count renders green'); // Green's channel exceeds red for the improvement tint.
 
     // Empty and flat highlighted series must retain fit behavior in remaining mode.
-    await page.goto(`${base}?metric=prng&display=remaining&teams=Missing`);
+    await page.goto(`${base}?phase=1&metric=prng&display=remaining&teams=Missing`);
     await ready(page);
     assert.equal(await page.locator('#fit-highlighted').getAttribute('aria-disabled'), 'true');
-    await page.goto(`${base}?metric=prng&display=remaining&teams=Perfect`);
+    await page.goto(`${base}?phase=1&metric=prng&display=remaining&teams=Perfect`);
     await ready(page);
     await page.locator('#fit-highlighted').click();
     const flat = await bounds(page);
@@ -222,7 +222,7 @@ const hoverLatest = async page => {
       assert.deepEqual(await page.locator('#svg').boundingBox(), frame);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
-    await page.goto(`${base}?metric=prng&display=invalid&teams=Alpha`);
+    await page.goto(`${base}?phase=1&metric=prng&display=invalid&teams=Alpha`);
     await ready(page);
     assert.equal(await page.locator('#display-remaining').isChecked(), true, 'invalid mode uses the default remaining view');
     assert.equal(await page.locator('#thead th[aria-sort]').getAttribute('aria-sort'), 'ascending', 'invalid mode uses the default sort direction');

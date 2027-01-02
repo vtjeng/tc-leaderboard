@@ -11,7 +11,7 @@ const shown = page => page.locator('#st-time').textContent();
   try {
     // Reproduce the reported July runs in PDT: startup time loses a digit.
     const widths = await browser.newPage({ locale: 'en-US', timezoneId: 'America/Los_Angeles' });
-    await widths.goto(`${base}?teams=&duration=all&as_of=2026-07-14T03:37Z`);
+    await widths.goto(`${base}?phase=1&teams=&duration=all&as_of=2026-07-14T03:37Z`);
     await ready(widths);
     await widths.evaluate(() => document.fonts.ready);
     // Desktop and phone cover both stretched and horizontally scrolling tables.
@@ -49,7 +49,7 @@ const shown = page => page.locator('#st-time').textContent();
       await dataReady;
       await route.fulfill({ contentType: 'text/csv', body: csv });
     });
-    await page.goto(`${base}?display=matched&teams=Alpha&duration=all`); // Tint assertions below describe changes in matched scores.
+    await page.goto(`${base}?phase=1&display=matched&teams=Alpha&duration=all`); // Tint assertions below describe changes in matched scores.
     const prev = page.getByRole('button', { name: 'Previous scoring run', exact: true });
     const next = page.getByRole('button', { name: 'Next scoring run', exact: true });
     const start = page.getByRole('button', { name: 'First scoring run', exact: true });
@@ -184,7 +184,7 @@ const shown = page => page.locator('#st-time').textContent();
       assert.equal((await prev.boundingBox()).height, (await next.boundingBox()).height);
     }
     // A linked run beyond a frozen six-hour window must step into its end.
-    await page.goto(`${base}?teams=Alpha&duration=6h&utc_end=2026-10-01T06:00Z&as_of=2026-10-01T12:00Z`);
+    await page.goto(`${base}?phase=1&teams=Alpha&duration=6h&utc_end=2026-10-01T06:00Z&as_of=2026-10-01T12:00Z`);
     await ready(page);
     assert.equal(await shown(page), latest);
     await prev.click();

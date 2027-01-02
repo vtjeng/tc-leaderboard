@@ -14,7 +14,7 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     // vtjeng has changing, nonzero scores; a week gives the overview room to pan.
-    await page.goto(`${base}?teams=vtjeng&duration=7d`);
+    await page.goto(`${base}?phase=1&teams=vtjeng&duration=7d`);
     await ready(page);
     const fit = page.locator('#fit-highlighted');
     const reset = page.locator('#reset-y');
@@ -97,7 +97,7 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
 
     // Invalid bounds must not produce a broken or reversed axis.
     for (const invalid of ['10,10', '20,10', ',10', 'NaN,10', '0,Infinity']) {
-      await page.goto(`${base}?teams=vtjeng&y_range=${invalid}`);
+      await page.goto(`${base}?phase=1&teams=vtjeng&y_range=${invalid}`);
       await ready(page);
       assert.equal(range(page), null);
     }
@@ -121,12 +121,12 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
       await dataReady;
       await route.fulfill({ contentType: 'text/csv', body: csv });
     });
-    await edge.goto(`${base}?teams=flat`);
+    await edge.goto(`${base}?phase=1&teams=flat`);
     assert.equal(await edge.locator('#fit-highlighted').isDisabled(), true, 'fit waits for data');
     releaseData();
     await ready(edge);
     for (const team of ['flat', 'zero']) {
-      await edge.goto(`${base}?teams=${team}`);
+      await edge.goto(`${base}?phase=1&teams=${team}`);
       await ready(edge);
       await edge.locator('#fit-highlighted').click();
       const [lo, hi] = range(edge).split(',').map(Number);
@@ -136,7 +136,7 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
       const percent = range(edge).split(',').map(Number);
       assert.ok(percent[0] >= 0 && percent[1] <= 100 && percent[0] < percent[1]); // PRNG's natural bounds.
     }
-    await edge.goto(`${base}?teams=missing`);
+    await edge.goto(`${base}?phase=1&teams=missing`);
     await ready(edge);
     assert.equal(await edge.locator('#fit-highlighted').getAttribute('aria-disabled'), 'true');
     await edge.locator('#fit-highlighted').click({ force: true });

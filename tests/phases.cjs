@@ -11,7 +11,35 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`${base}?teams=vtjeng&metric=prng&pool=public&duration=7d`);
+    // A fresh visit opens on phase two, from the first paint: hold back D3 so
+    // the page shows only its initial HTML.
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    const fresh = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await fresh.route('**/d3.min.js', async route => { await held; await route.continue(); });
+    await fresh.goto(base, { waitUntil: 'commit' });
+    await fresh.waitForSelector('#help-tooltip', { state: 'attached' });
+    const phaseTwoShown = async () => {
+      assert.equal(await fresh.locator('#chart-title').textContent(), 'Composite');
+      assert.equal(await fresh.locator('#phase-two-notes').isVisible(), true);
+      for (const id of ['#phase-one-summary', '#metric-options', '#phase-one-notes', '#pool-seg', '#display-seg']) {
+        assert.equal(await fresh.locator(id).isVisible(), false, id);
+      }
+    };
+    await phaseTwoShown();
+    assert.equal(await fresh.locator('body.loading').count(), 1);
+    release();
+    await ready(fresh);
+    await phaseTwoShown();
+    assert.equal(await fresh.locator('#phase-two').isChecked(), true);
+    assert.equal(new URL(fresh.url()).searchParams.has('phase'), false, 'the default phase stays out of links');
+    await choose(fresh, '#phase-one');
+    assert.equal(new URL(fresh.url()).searchParams.get('phase'), '1');
+    await fresh.goto(base);
+    await ready(fresh);
+    assert.equal(await fresh.locator('#phase-one').isChecked(), true, 'a reader who chose phase one returns to it');
+    await fresh.close();
+    await page.goto(`${base}?phase=1&teams=vtjeng&metric=prng&pool=public&duration=7d`);
     await ready(page);
     // Desktop starts with the explanation visible; native disclosure keys retain focus and view.
     const about = page.locator('#leaderboard-about');
@@ -137,7 +165,7 @@ const choose = (page, selector) => page.locator(`label:has(${selector})`).click(
     }
     // A fresh Pixel 7 visit starts compact, with every global switch on one row.
     const phone = await browser.newPage({ ...devices['Pixel 7'] });
-    await phone.goto(`${base}?teams=vtjeng`);
+    await phone.goto(`${base}?phase=1&teams=vtjeng`);
     await ready(phone);
     await phone.evaluate(() => document.fonts.ready);
     assert.equal(await phone.locator('.about-copy').isVisible(), false);

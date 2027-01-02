@@ -18,7 +18,7 @@ const settled = page => page.waitForFunction(() => document.querySelector('#tbod
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto(`${base}?teams=vtjeng&duration=all`);
+    await page.goto(`${base}?phase=1&teams=vtjeng&duration=all`);
     await ready(page);
     const chart = page.locator('#svg');
     await chart.focus();
@@ -86,7 +86,7 @@ const settled = page => page.waitForFunction(() => document.querySelector('#tbod
       await dataReady;
       await route.fulfill({ contentType: 'text/csv', body: csv });
     });
-    await fixture.goto(`${base}?teams=Alpha&duration=all`);
+    await fixture.goto(`${base}?phase=1&teams=Alpha&duration=all`);
     assert.equal(await fixture.locator('#tbody tr').count(), 0, 'delayed data keeps the loading state');
     releaseData();
     await ready(fixture);

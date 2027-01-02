@@ -40,7 +40,7 @@ const server = createServer(async (req, res) => {
     // Start at the initial latest run, then advance the clock to exercise polling.
     const initialTime = new Date(times[1]);
     await page.clock.install({ time: initialTime });
-    await page.goto(`http://127.0.0.1:${server.address().port}/?teams=Alpha&duration=all&y_range=0,250`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/?phase=1&teams=Alpha&duration=all&y_range=0,250`);
     await page.waitForSelector('body:not(.loading):not(.load-failed)');
     assert.equal(requests.at(-1).status, 200, 'cold load downloads the CSV');
 
