@@ -492,8 +492,9 @@ th.gstart, td.gstart { border-left: 1px solid var(--hairline); }
 /* Reserve the full startup + per-move expression so a lost startup digit
    does not resize this column and redistribute the rest of the table. */
 th.speed, td.speed { width: 8rem; min-width: 8rem; }
-/* Reserve nine characters (<100.000%), cell padding, and the left border. */
-th.prng, td.prng { width: calc(9ch + 1rem + 1px); min-width: calc(9ch + 1rem + 1px); }
+/* Reserve nine characters (<100.000%), cell padding, and the left border, plus
+   a pixel because browsers can round the text up past 9ch. */
+th.prng, td.prng { width: calc(9ch + 1rem + 2px); min-width: calc(9ch + 1rem + 2px); }
 td.rank { color: var(--muted); width: 2.5rem; }
 th.rank-delta, td.rank-delta { width: 4.5rem; min-width: 4.5rem; }
 td.rank-delta { color: var(--muted); font-size: var(--step--2); }
