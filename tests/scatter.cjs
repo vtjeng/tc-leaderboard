@@ -215,11 +215,15 @@ const labelsOverlap = page => page.evaluate(() => {
     await page.mouse.up();
     (await at('Alpha')).forEach((v, i) => assert.ok(Math.abs(v - spot[i] - [20, 15][i]) <= 1, 'the plot follows the drag'));
     assert.equal(await param(page, 'teams'), 'Alpha', 'a drag is not a click');
-    // Playback and a return from the other plot keep the zoom.
+    // A return from the other plot keeps the zoom.
     const held = await zoomed(page);
     await toggle(page, 'time');
     await toggle(page, 'scatter');
     assert.equal(await zoomed(page), held);
+    // Leaving mid-glide stops the dots; page errors are checked at the end.
+    await page.evaluate(() => { document.querySelector('#st-prev').click(); document.querySelector('#plot-time').click(); });
+    await settled(page);
+    await toggle(page, 'scatter');
     await page.locator('#zoom-reset').click();
     assert.equal(await zoomed(page), 1);
     // The same by keyboard; arrows alone still step through runs.

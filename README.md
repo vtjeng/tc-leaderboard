@@ -38,7 +38,8 @@ refresh job rebuilds and commits both CSVs.
 The CSV stores the fields the leaderboard computes its columns from:
 
 - `snapshot_ts` is the run's `timestamp`; `commit` is the upstream commit.
-- `pub_*` and `held_*` cover the public and held-out pools of 44 sessions each:
+- `pub_*` and `held_*` cover the 44 public sessions and the held-out
+  ones (44, then 56 for teams scored since October 25, 2026):
   points, maximum points, sessions passed and total, PRNG and screen match
   percentages, and animation frames.
 - `speed_*` holds the judge's linear speed fit, and `playable` through
@@ -52,9 +53,8 @@ Floats are rounded to four decimal places. A field is empty in runs from before
 the judge added it.
 
 A GitHub Actions workflow, `.github/workflows/update.yml`, runs the script
-every 15 minutes and commits the CSV when a new run has arrived. GitHub runs
-scheduled workflows on a best-effort basis and sometimes skips them; to update
-immediately, run `gh workflow run update.yml`.
+and commits the CSVs if they changed. With both phases over, it no longer runs on
+a schedule; start it with `gh workflow run update.yml`.
 
 ## Dashboard
 
@@ -97,8 +97,8 @@ the address bar, so a copied link reproduces the view:
   Values outside the bounds are clipped. Click it again to refit;
   **Reset**, or changing the metric or pool, restores automatic scaling.
 - `scale`: `log` or `linear`, for the score axes of both plots and the overview.
-  Phase one defaults to `log`, as its remainders run from tens of thousands to
-  zero; phase two defaults to `linear`. The log scale is d3's symlog: it shows
+  Absent, phase one's remaining view uses `log`, as it runs from tens of thousands
+  to zero, and everything else uses `linear`. The log scale is d3's symlog: it shows
   zero and is close to linear below the metric's `logFrom` value.
 - `display`: absent or `remaining` shows unmatched Points, PRNG, Sessions,
   and Anim in both the chart and standings; `matched` shows matched values.

@@ -129,6 +129,24 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
         assert.equal(await page.locator('#svg path.line').evaluateAll(els => els.some(el => /NaN|Infinity/.test(el.getAttribute('d')))), false);
       }
     }
+    // Until the reader picks a scale, it suits what is shown: log for what
+    // remains, linear for matched scores. A choice then holds in both.
+    const isLog = () => page.locator('#scale-log').isChecked();
+    const show = name => page.locator(`label:has(#display-${name})`).click();
+    await page.goto(`${base}?phase=1&teams=vtjeng`);
+    await ready(page);
+    await show('matched');
+    assert.deepEqual([await isLog(), await param('scale')], [false, null]);
+    await show('remaining');
+    assert.deepEqual([await isLog(), await param('scale')], [true, null]);
+    await scaled('linear');
+    await show('matched');
+    await show('remaining');
+    assert.deepEqual([await isLog(), await param('scale')], [false, 'linear']);
+    await page.reload();
+    await ready(page);
+    assert.equal(await isLog(), false, 'links keep the choice');
+    await scaled('log');
     // Each phase keeps its own scale.
     await page.locator('label:has(#phase-two)').click();
     assert.equal(await page.locator('#scale-linear').isChecked(), true);

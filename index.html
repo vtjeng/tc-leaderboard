@@ -590,7 +590,7 @@ footer b { color: var(--ink); font-weight: 600; }
           <ul id="phase-one-summary" class="phase-summary" aria-hidden="true" inert>
             <li><button type="button" class="term-help" data-definition="points">Points</button>, <button type="button" class="term-help" data-definition="prng">PRNG</button>, <button type="button" class="term-help" data-definition="sessions">Sessions</button>, and <button type="button" class="term-help" data-definition="anim">Anim</button> compare each port with the original C game.</li>
             <li><button type="button" class="term-help" data-definition="show">Show</button> switches between matched and remaining values; fewer remaining is better.</li>
-            <li><button type="button" class="term-help" data-definition="pool">Pool</button> applies to chart and table. Combined adds the 44 public and 44 held-out sessions.</li>
+            <li><button type="button" class="term-help" data-definition="pool">Pool</button> applies to chart and table. Combined adds the 44 public and 56 held-out sessions.</li>
             <li><button type="button" class="term-help" data-definition="speed">Speed</button> and <button type="button" class="term-help" data-definition="playable">Playable</button> are additional checks; official ranking uses combined points.</li>
           </ul>
           <ul id="phase-two-notes" class="phase-summary">
@@ -607,7 +607,7 @@ footer b { color: var(--ink); font-weight: 600; }
       document.getElementById('leaderboard-about').open = matchMedia('(min-width: 40rem)').matches;
     </script>
     <p class="sub" id="phase-note" role="status" hidden></p>
-    <p class="updated">Latest scoring run: <time id="latest-run">loading&hellip;</time></p>
+    <p class="updated">Final scoring run: <time id="latest-run">loading&hellip;</time></p>
   </header>
 
   <section class="card" aria-labelledby="chart-title">
@@ -909,7 +909,7 @@ footer b { color: var(--ink); font-weight: 600; }
     sessions: { title: 'Sessions', text: 'Sessions matched end to end. Remaining counts sessions that do not match completely.' },
     anim: { title: 'Animation frames', text: 'Matched animation frames. Remaining counts unmatched frames. The official leaderboard shows this for information; it ranks teams by points.' },
     show: { title: 'Matched / Remaining', text: 'Switches Points, PRNG, Sessions, and Anim between matched values and the amount still unmatched, in both chart and table. Fewer remaining is better. Timings and playability do not change.' },
-    pool: { title: 'Pool', text: 'Applies to the chart and table. Combined sums the 44 public and 44 held-out sessions, as the official leaderboard ranks them. Public or Held-out shows only that pool. You can sort the table by any column.' },
+    pool: { title: 'Pool', text: 'Applies to the chart and table. Combined sums the 44 public and 56 held-out sessions (44 before October 25), as the official leaderboard ranks them. Public or Held-out shows only that pool. You can sort the table by any column.' },
     speed: { title: 'Speed', text: 'The judge fits startup time + time per move × moves. The table shows both terms; the Startup and Per move metrics chart them separately. Speed is not split by pool and does not affect the official ranking.' },
     startup: { title: 'Startup', text: 'Estimated startup time from the judge’s linear speed fit: startup time + time per move × moves. Shown in milliseconds and shared across pools. The table’s Speed column shows both terms.' },
     permove: { title: 'Per move', text: 'Estimated additional milliseconds per move from the judge’s linear speed fit. Shared across pools. The table’s Speed column shows startup time + time per move.' },
@@ -986,7 +986,7 @@ footer b { color: var(--ink); font-weight: 600; }
 
   // A score axis, linear or logarithmic. Scores reach zero, which a pure log
   // scale cannot show, so this one is linear from zero to about logFrom.
-  const scoreScale = (metric) => (state.scale === 'log' ? d3.scaleSymlog().constant(metric.logFrom ?? 1) : d3.scaleLinear());
+  const scoreScale = (metric) => (isLog() ? d3.scaleSymlog().constant(metric.logFrom ?? 1) : d3.scaleLinear());
   // The speed fit's estimates can dip below zero; they are drawn at zero.
   const atLeastZero = (scale) => (v) => scale(Math.max(0, v));
   // Ticks for a log axis, at least minGap pixels apart: zero and powers of ten,
@@ -1037,13 +1037,16 @@ footer b { color: var(--ink); font-weight: 600; }
   // plot is 'time' (one metric over time) or 'scatter' (one metric against another).
   // xAxis and yAxis are the scatter's metrics. Phase two's match the official
   // leaderboard's plot; phase one's has none, so it sets accuracy against speed.
-  // Phase one's remainders run from tens of thousands to zero, hence its log scale.
-  const PHASE_ONE_DEFAULTS = { plot: 'time', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', scale: 'log', sort: { key: 'points-combined', dir: 'asc' } };
-  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', scale: 'linear', sort: { key: 'composite-combined', dir: 'desc' } };
+  const PHASE_ONE_DEFAULTS = { plot: 'time', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
+  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
   let DEFAULTS = PHASE_TWO_DEFAULTS;
+  // Phase one's remainders run from tens of thousands to zero, which a log
+  // scale spreads out. It would crowd scores that bunch near their maximum.
+  const defaultScale = () => (state.phase === '1' && state.display === 'remaining' ? 'log' : 'linear');
+  const isLog = () => (state.scale ?? defaultScale()) === 'log';
   const phaseViews = new Map();
   let phaseRuns = { '1': [], '2': [] };
-  const state = { phase: '2', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Set(), pinned: null, yRange: null };
+  const state = { phase: '2', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Set(), pinned: null, yRange: null, scale: null }; // scale: null until the reader chooses one
 
   // Object.hasOwn needs Safari 15.4.
   const hasOwn = (obj, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
@@ -1312,7 +1315,7 @@ footer b { color: var(--ink); font-weight: 600; }
     if (state.yAxis !== DEFAULTS.yAxis) put('y_axis', state.yAxis);
     if (state.pool !== DEFAULTS.pool) put('pool', POOL_URL[state.pool]);
     if (state.display !== DEFAULTS.display) put('display', state.display);
-    if (state.scale !== DEFAULTS.scale) put('scale', state.scale);
+    if (isLog() !== (defaultScale() === 'log')) put('scale', state.scale);
     if (state.yRange) put('y_range', state.yRange.join(','));
     if (state.sort.key !== DEFAULTS.sort.key || state.sort.dir !== firstDir(state.sort.key)) {
       put('sort', sortToUrl(state.sort.key));
@@ -1465,7 +1468,8 @@ footer b { color: var(--ink); font-weight: 600; }
   const AXIS_PICKERS = [['x-axis', 'xAxis'], ['y-axis', 'yAxis']];
   function renderFilters() {
     showPlotControls();
-    for (const name of ['phase', 'plot', 'metric', 'pool', 'display', 'scale']) {
+    $(isLog() ? 'scale-log' : 'scale-linear').checked = true;
+    for (const name of ['phase', 'plot', 'metric', 'pool', 'display']) {
       document.querySelectorAll(`input[name="${name}"]`).forEach((el) => { el.checked = el.value === state[name]; });
     }
     for (const [id, axis] of AXIS_PICKERS) {
@@ -1587,7 +1591,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const padded = [axis.invert(axis(lo) - 0.05), axis.invert(axis(hi) + 0.05)];
     if (lo >= 0) padded[0] = Math.max(0, padded[0]);
     let domain = d3.scaleLinear().domain(padded).nice().domain();
-    if (state.scale === 'log') {
+    if (isLog()) {
       // Round each bound outward to two digits of its own size.
       const round = (v, to) => { const unit = 10 ** (Math.floor(Math.log10(v)) - 1); return Number((to(v / unit) * unit).toPrecision(2)); };
       const [from, to] = padded;
@@ -1618,6 +1622,7 @@ footer b { color: var(--ink); font-weight: 600; }
   }
   function renderPlot() {
     if (state.plot === 'scatter') return renderScatter();
+    scatterSvg.interrupt('move');
     scatter = null; // (its dots do not glide from an old run when it returns)
     renderChart();
   }
@@ -1653,7 +1658,7 @@ footer b { color: var(--ink); font-weight: 600; }
     chart = { x, y, margin, W, H };
 
     const g = svg.append('g');
-    const yTicks = state.scale === 'log' ? logTicks(yScale, m, 22) : yScale.ticks(5).map((v) => [v, (m.tick ?? d3.format('~s'))(v)]);
+    const yTicks = isLog() ? logTicks(yScale, m, 22) : yScale.ticks(5).map((v) => [v, (m.tick ?? d3.format('~s'))(v)]);
     g.append('g').selectAll('line').data(yTicks).join('line')
       .attr('x1', margin.left).attr('x2', W - margin.right)
       .attr('y1', ([v]) => yScale(v) + 0.5).attr('y2', ([v]) => yScale(v) + 0.5)
@@ -1746,7 +1751,7 @@ footer b { color: var(--ink); font-weight: 600; }
     chart.hover = hover;
 
     const names = focus.map(([team]) => team).join(', ');
-    $('chart-desc').textContent = `Line chart of ${inSentence(m.title)} for ${view.series.size} teams from ${fmtDay.format(view.t0)} to ${fmtDay.format(view.t1)}${state.scale === 'log' ? ', on a log scale' : ''}.`
+    $('chart-desc').textContent = `Line chart of ${inSentence(m.title)} for ${view.series.size} teams from ${fmtDay.format(view.t0)} to ${fmtDay.format(view.t1)}${isLog() ? ', on a log scale' : ''}.`
       + (names ? ` Highlighted: ${names}.` : '') + ' The standings table below lists the values.';
     if (state.yRange) $('chart-desc').textContent += ` The Y-axis is fixed from ${m.fmt(state.yRange[0])} to ${m.fmt(state.yRange[1])}; values outside it are clipped.`;
   }
@@ -2133,7 +2138,7 @@ footer b { color: var(--ink); font-weight: 600; }
       const y = r ? my.value(r, state.pool) : null;
       return Number.isFinite(x) && Number.isFinite(y) ? { t: +snap.t, x, y } : null;
     };
-    const metrics = [state.phase, state.pool, state.display, state.scale, state.xAxis, state.yAxis].join();
+    const metrics = [state.phase, state.pool, state.display, isLog(), state.xAxis, state.yAxis].join();
     if (scatterScores?.view !== view || scatterScores.metrics !== metrics) {
       const byTeam = new Map([...view.series.keys()].map(team => [team, view.visible.map(s => score(s, team)).filter(Boolean)]));
       scatterScores = { view, metrics, byTeam };
@@ -2191,7 +2196,7 @@ footer b { color: var(--ink); font-weight: 600; }
     // The whole plot has a fixed range's quarters for ticks; zoomed in, ticks
     // get the decimals their spacing needs.
     const ticks = (m, scale, minGap) => {
-      if (state.scale === 'log') return logTicks(scale, m, minGap);
+      if (isLog()) return logTicks(scale, m, minGap);
       if (transform.k > 1) {
         const fmt = scale.tickFormat(5);
         return scale.ticks(5).map(v => [v, fmt(v) + (m.tick?.(0).endsWith('%') ? '%' : '')]);
@@ -2245,7 +2250,7 @@ footer b { color: var(--ink); font-weight: 600; }
     const away = dots.size - seen.length;
     $('chart-title').textContent = `${mx.title} and ${inSentence(my.title)}`;
     $('chart-sub').textContent = away ? `${seen.length} of ${dots.size} teams in view${outsideNote()}` : `${dots.size} of ${shown.byTeam.size} teams have both scores${outsideNote()}`;
-    $('scatter-desc').textContent = `Scatter plot of ${inSentence(my.title)} against ${inSentence(mx.title)} for ${dots.size} teams at ${fmtTime.format(shown.t)}${state.scale === 'log' ? ', on log scales' : ''}. The standings table below lists the values.`;
+    $('scatter-desc').textContent = `Scatter plot of ${inSentence(my.title)} against ${inSentence(mx.title)} for ${dots.size} teams at ${fmtTime.format(shown.t)}${isLog() ? ', on log scales' : ''}. The standings table below lists the values.`;
     const status = `· ${d3.format(transform.k < 10 ? '.1~f' : '.0f')(transform.k)}×`;
     if ($('zoom-status').textContent !== status) $('zoom-status').textContent = status;
     $('zoom-in').setAttribute('aria-disabled', String(transform.k >= MAX_ZOOM));
@@ -2982,7 +2987,7 @@ footer b { color: var(--ink); font-weight: 600; }
     phaseViews.set(state.phase, { ...state, highlight: new Set(state.highlight) });
     const highlights = new Set(state.highlight);
     configurePhase(phase);
-    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, highlight: highlights }, phaseViews.get(phase), { plot: state.plot });
+    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, scale: null, highlight: highlights }, phaseViews.get(phase), { plot: state.plot });
     setSnapshots(phaseRuns[phase]);
     hideHover();
     renderLatestRun();
