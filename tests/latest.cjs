@@ -47,7 +47,9 @@ const geometry = page => page.locator('#svg path.line[data-team="Alpha"]').evalu
       const tolerance = 0.01;
       assert.ok(Math.abs(g.x - g.right) < tolerance, 'the latest score reaches the present at the right edge');
       assert.ok(Math.abs(g.y - g.markerY) < tolerance, 'the extension stays horizontal');
-      assert.ok(g.x > g.markerX, 'the actual latest run remains before the endpoint');
+      // Phase one is over, so its lines end at the final run.
+      if (phase === '1') assert.ok(Math.abs(g.x - g.markerX) < tolerance, 'phase one ends at its final run');
+      else assert.ok(g.x > g.markerX, 'the actual latest run remains before the endpoint');
       assert.equal(g.moves, 2, 'the two-day historical gap remains a separate segment');
       const zero = page.locator('#svg path.line[data-team="Zero"]');
       assert.ok(Math.abs(await zero.evaluate(p => p.getPointAtLength(p.getTotalLength()).x) - g.right) < tolerance);
@@ -76,9 +78,10 @@ const geometry = page => page.locator('#svg path.line[data-team="Alpha"]').evalu
       const response = page.waitForResponse(r => r.url().endsWith('/data/leaderboard.csv'));
       await page.clock.fastForward(5 * 60 * 1000); // The existing refresh interval advances the present without a new run.
       await response;
-      await page.waitForFunction(previous => +document.querySelector('#svg circle').getAttribute('cx') < previous, beforeRefresh.markerX);
+      if (phase === '2') await page.waitForFunction(previous => +document.querySelector('#svg circle').getAttribute('cx') < previous, beforeRefresh.markerX);
       g = await geometry(page);
       assert.ok(Math.abs(g.x - g.right) < tolerance, 'unchanged data still advances the endpoint to the present');
+      if (phase === '1') assert.deepEqual(g, beforeRefresh, 'time passing leaves phase one alone');
       assert.equal(await page.locator('#latest-run').getAttribute('datetime'), '2026-10-03T06:00:00.000Z');
       // Frozen historical windows retain their endpoint at the last displayed run.
       await page.goto(`${base}?phase=${phase}&teams=Alpha&duration=all&display=matched&utc_end=2026-10-03T06:00Z`);
@@ -88,6 +91,6 @@ const geometry = page => page.locator('#svg path.line[data-team="Alpha"]').evalu
       assert.deepEqual(errors, []);
       await page.close();
     }
-    console.log('Latest scores: horizontal extension to the present, zero and missing values, historical gaps, overview, actual hover times, keyboard navigation, frozen windows, refreshes, both phases, and phone layout passed.');
+    console.log('Latest scores: extension to the present in phase two and to the final run in phase one, zero and missing values, historical gaps, overview, actual hover times, keyboard navigation, frozen windows, refreshes, both phases, and phone layout passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

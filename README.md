@@ -21,6 +21,11 @@ blobless clone of the upstream repository and fetches every version of
 `data.json` in one request. It keeps no state between runs, so a missed run
 loses no data. A full rebuild took 11 seconds on 2026-09-29.
 
+The history ends with the run of 2026-11-29 01:44 UTC, which scored the commits
+at phase one's deadline (00:00 UTC that day) and gives the
+[official final standings](https://mazesofmenace.ai/leaderboard/phase1/).
+`update_data.py` leaves out the judge's later runs.
+
 `data/phase-two.csv` separately tracks every version of
 `leaderboard/phase2/data.json`, using `generatedAt` as the scoring-run timestamp.
 It stores composite, correctness, maintainability, Delta Efficiency, readability,
@@ -54,7 +59,7 @@ immediately, run `gh workflow run update.yml`.
 `index.html` loads the CSV directly from GitHub's `main` branch and charts one
 metric per team over time. Data updates need no dashboard deployment. The page
 checks for new data every five minutes and when the reader returns to the tab
-or window. Live lines carry the last known score forward to the present in the
+or window. Phase two's live lines carry the last known score forward to the present in the
 chart and overview; hover labels retain the actual scoring-run time. Conditional
 requests reuse the cached CSV when it has not changed.
 GitHub's raw-file response currently advertises a five-minute cache lifetime,
@@ -147,16 +152,17 @@ movement and fading.
 
 The chart card switches between two plots: **Over time**, one metric's history,
 and **Two metrics**, a square scatter of one metric against another at the run
-the table shows. Both fill the same frame and keep the plot switch, range,
-legend and overview in place, so switching moves nothing. Playback carries on
-across a switch.
+the table shows. Both fill the same frame and keep the plot switch, range and
+legend in place. The stepped chart has the overview strip below it. The scatter
+has the player there instead: the run buttons move up from the standings and
+gain a slider over the selected range. Playback carries on across a switch.
 
 In the scatter, highlighted teams leave a trail that thins and fades with age,
 back to the start of the chart window; pointing at another team shows its
 trail. The axes cover every run in the window, so they hold still during
 playback. Metrics with a fixed maximum start at a quarter of it. Teams missing
 either score have no dot, and labels without clear space are hidden until the
-reader points at the dot. The overview charts the Y-axis metric.
+reader points at the dot.
 
 Zoom with the buttons, a pinch, or Ctrl or ⌘ + scroll, and drag to pan. With
 the plot focused, `+`, `-` and `0` zoom and reset, and Shift + arrows pan.
@@ -229,7 +235,8 @@ mapping and the distinction between zero, missing, and provisional scores.
 immediate tooltips with mouse, keyboard and touch, dismissal, viewport bounds,
 and tablet table width. Run it with the same server.
 
-`tests/latest.cjs` checks that live lines reach the present in both phases,
+`tests/latest.cjs` checks that live lines reach the present in phase two and
+stop at the final run in phase one,
 including the overview, refreshes without new data, real scoring-run timestamps,
 historical gaps, zero and missing scores, frozen windows, and phone layouts.
 Run it with the same server.

@@ -21,6 +21,11 @@ UPSTREAM = "https://github.com/davidbau/mazesofmenace"
 DATA_PATH = "leaderboard/data.json"
 GRANDFATHERED_PATH = "leaderboard/grandfathered.json"
 PHASE_TWO_PATH = "leaderboard/phase2/data.json"
+# Phase one closed at 00:00 UTC on November 29, 2026. This run, the first after
+# that, scored the deadline commits and gives the official final standings:
+# https://mazesofmenace.ai/leaderboard/phase1/. The judge's later runs scored
+# commits made after the deadline, so they are left out.
+PHASE_ONE_FINAL_RUN = "2026-11-29T01:44:14.248Z"
 OUT = Path(__file__).resolve().parent / "data" / "leaderboard.csv"
 
 # Same order and fallback as resolveCategory() in the leaderboard page.
@@ -163,7 +168,7 @@ def read_blobs(repo, specs):
     proc.wait()
 
 
-def rebuild(repo, data_path, out, columns, row_builder, timestamp):
+def rebuild(repo, data_path, out, columns, row_builder, timestamp, last=None):
     commits = git(repo, "log", "--reverse", "--format=%H", "--", data_path).decode().split()
     # A blobless clone fetches each missing blob in its own request when it
     # is read; asking for all of them up front takes one request instead.
@@ -194,6 +199,9 @@ def rebuild(repo, data_path, out, columns, row_builder, timestamp):
         grandfathered = json.loads(grandfathered_raw) if grandfathered_raw else {}
         snapshots[snapshot.get(timestamp)] = list(row_builder(snapshot, commit, grandfathered))
 
+    if last is not None:
+        snapshots = {ts: rows for ts, rows in snapshots.items() if ts <= last}
+
     rows = [row for team_rows_ in snapshots.values() for row in team_rows_]
     rows.sort(key=lambda r: (r["snapshot_ts"], r["team"].lower()))
     out.parent.mkdir(exist_ok=True)
@@ -211,7 +219,8 @@ def main():
             ["git", "clone", "-q", "--bare", "--filter=blob:none", UPSTREAM, repo],
             check=True,
         )
-        rebuild(repo, DATA_PATH, OUT, COLUMNS, team_rows, "timestamp")
+        rebuild(repo, DATA_PATH, OUT, COLUMNS, team_rows, "timestamp",
+                last=PHASE_ONE_FINAL_RUN)
         rebuild(repo, PHASE_TWO_PATH, OUT.with_name("phase-two.csv"),
                 PHASE_TWO_COLUMNS, phase_two_rows, "generatedAt")
 

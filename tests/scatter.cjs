@@ -37,7 +37,7 @@ const near = (actual, expected, label) => actual.forEach((v, i) => assert.ok(Mat
 const scatter = `${base}?phase=2&plot=scatter`;
 const toggle = (page, plot) => page.locator(`label:has(#plot-${plot})`).click();
 // Page positions of everything around the plots, which should never move.
-const layout = page => page.evaluate(() => Object.fromEntries(['.card', '.card-head', '[aria-label="Plot"]', '.controls', '.seg-range', '#legend', '#plots', '#mini', '.st-nav', '#st-scrub', '#thead']
+const layout = page => page.evaluate(() => Object.fromEntries(['.card', '.card-head', '[aria-label="Plot"]', '.controls', '.seg-range', '#legend', '#plots', '#mini-wrap', '#player', '#standings', '.st-nav', '#thead']
   .map(sel => {
     const r = document.querySelector(sel).getBoundingClientRect();
     return [sel, [r.x, r.y + scrollY, r.width, r.height].map(v => Math.round(v * 10) / 10)]; // Tenths of a pixel allow subpixel rounding only.
@@ -62,10 +62,26 @@ const labelsOverlap = page => page.evaluate(() => {
       await page.evaluate(() => document.fonts.ready);
       await settled(page);
       assert.equal(await page.locator('#plot-time').isChecked(), true, 'the stepped chart comes first');
-      const before = await layout(page);
+      const line = await layout(page);
+      let before = line;
       const still = async label => assert.deepEqual(await layout(page), before, `${label} at ${width}px`);
+      // The player is the one part that moves: from the standings to the
+      // overview's place. Where it had its own row, on phones, the table closes up.
+      const moving = width < 672 ? ['.st-nav', '#thead'] : ['.st-nav'];
+      const fixed = boxes => Object.fromEntries(Object.entries(boxes).filter(([sel]) => !moving.includes(sel)).map(([sel, b]) => [sel, sel === '#standings' ? b.slice(0, 3) : b]));
+      assert.equal(await page.locator('#mini').isVisible(), true);
+      assert.equal(await page.locator('#st-scrub').isVisible(), false);
+      assert.equal(await page.locator('#standings #st-play').isVisible(), true);
       await toggle(page, 'scatter');
-      await still('switching plots');
+      assert.deepEqual(fixed(await layout(page)), fixed(line), `switching plots at ${width}px`);
+      assert.equal(await page.locator('#mini').isVisible(), false, 'the overview belongs to the stepped chart');
+      assert.equal(await page.locator('#st-scrub').isVisible(), true);
+      assert.equal(await page.locator('#player #st-play').isVisible(), true);
+      assert.equal(await page.locator('#st-play').count(), 1, 'one player');
+      const slot = await page.locator('#player').boundingBox();
+      const parts = await page.locator('#player :is(button, input, b)').evaluateAll(els => els.map(el => el.getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.right, r.top, r.bottom]));
+      assert.ok(parts.every(([l, r, t, b]) => l >= slot.x - 0.5 && r <= slot.x + slot.width + 0.5 && t >= slot.y - 0.5 && b <= slot.y + slot.height + 0.5), `the player fits its slot at ${width}px`); // Half a pixel for rounding.
+      before = await layout(page);
       const p = await plot(page);
       assert.ok(Math.abs(p.width - p.height) < 0.01, `square at ${width}px: ${p.width} × ${p.height}`);
       assert.equal(await inside(page), true, `no sideways page scroll at ${width}px`);
@@ -80,13 +96,15 @@ const labelsOverlap = page => page.evaluate(() => {
       for (let i = 0; i < 4; i += 1) await page.locator('#tbody .key[aria-pressed="false"]').first().click(); // Enough to overflow the legend.
       await page.evaluate(() => scrollTo(0, 0));
       await still('highlighting more teams');
-      await page.locator('#st-first').click();
+      await page.locator('#st-scrub').focus();
+      await page.keyboard.press('Home');
       // These runs include one-digit ranks, provisional statuses and longer dates.
       for (let i = 0; i < 25; i += 1) {
         await page.keyboard.press('ArrowRight');
         await still(`run ${i + 2}`);
       }
       await toggle(page, 'time');
+      before = line;
       await still('switching back');
       await page.close();
     }));
@@ -294,7 +312,7 @@ const labelsOverlap = page => page.evaluate(() => {
     assert.equal(await touch.evaluate(() => scrollY), scrollBefore, 'panning does not scroll the page');
     assert.ok((await touch.locator('#st-scrub').boundingBox()).height >= 44);
     await phone.close();
-    console.log('Scatter: official axes, square and motionless frame, plot switch, shared player, slider, fading trails, highlighting, zoom, axis choices, links, reduced motion, touch, and responsive layout passed.');
+    console.log('Scatter: official axes, square and motionless frame, plot switch, one player shared with the table, slider, fading trails, highlighting, zoom, axis choices, links, reduced motion, touch, and responsive layout passed.');
   } finally {
     await browser.close();
   }

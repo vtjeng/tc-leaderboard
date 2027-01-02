@@ -1,7 +1,14 @@
 """Run with python3 -m unittest discover -s tests -p 'import_data.py'."""
+import csv
 import unittest
 
-from update_data import phase_two_rows
+from update_data import OUT, PHASE_ONE_FINAL_RUN, phase_two_rows
+
+
+class PhaseOneHistory(unittest.TestCase):
+    def test_ends_with_the_official_final_run(self):
+        with OUT.open() as f:
+            self.assertEqual(max(row["snapshot_ts"] for row in csv.DictReader(f)), PHASE_ONE_FINAL_RUN)
 
 
 class PhaseTwoImport(unittest.TestCase):
