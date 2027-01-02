@@ -365,6 +365,43 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .st-nav button { width: 44px; height: 44px; padding: 0; font-size: var(--step-1); }
 #st-play { display: grid; place-items: center; }
 #st-play[aria-pressed="false"] .pause-icon, #st-play[aria-pressed="true"] .play-icon { display: none; }
+.scrubber { appearance: none; display: block; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
+.scrubber::-webkit-slider-runnable-track { height: 2px; border-radius: 1px; background: var(--axis); }
+.scrubber::-moz-range-track { height: 2px; border-radius: 1px; background: var(--axis); }
+.scrubber::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -7px; border: 0; border-radius: 50%; background: var(--ink); }
+.scrubber::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--ink); }
+@media (pointer: coarse) { .scrubber { height: 44px; } }
+.scrubber:disabled { opacity: 0.55; cursor: default; }
+.scrubber:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
+
+/* The scatter shares the standings' player. Its controls sit beside the
+   square plot where there is room, and above it otherwise. */
+.scatter-card { gap: 0.75rem 1.5rem; }
+.scatter-card .hint { align-content: start; }
+.scatter-side { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.scatter-side h3 { margin: 0; font-size: var(--step-0); font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.axis-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.axis-pickers select {
+  appearance: none; width: 100%; min-height: 36px; padding: 0.45rem 2rem 0.45rem 0.75rem;
+  border: 1px solid var(--hairline); border-radius: 7px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: var(--step--1); text-overflow: ellipsis; cursor: pointer;
+}
+.axis-pickers select:disabled { opacity: 0.55; cursor: default; }
+.axis-pickers select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.scatter { width: 100%; max-width: 30rem; margin-inline: auto; }
+@media (min-width: 56rem) {
+  .scatter-card { grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .scatter { grid-column: 2; grid-row: 1 / 3; }
+  .axis-pickers { grid-template-columns: minmax(0, 1fr); }
+}
+.scatter .axis-title { fill: var(--ink-2); }
+.scatter .team-dot { cursor: pointer; }
+.scatter .team-dot text {
+  font: 400 12px var(--font-body); fill: var(--muted);
+  paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round;
+}
+.scatter .team-dot.is-on text { font-weight: 600; fill: var(--ink); }
+.scatter .tip { top: 0; }
 .table-scroll { overflow-x: auto; min-width: 0; overflow-anchor: none; }
 table { width: 100%; border-collapse: collapse; font-size: var(--step--1); }
 th, td { padding: 0.45rem 0.5rem; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--hairline); }
@@ -626,7 +663,29 @@ footer b { color: var(--ink); font-weight: 600; }
         <button id="st-last" type="button" aria-label="Last scoring run" data-tooltip="Last scoring run (End)" disabled>⇥</button>
       </div>
     </div>
-    <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in the chart. Δ compares ranks with the preceding run. Changed scores briefly tint <span class="improvement">green</span> for improvement or <span class="regression">red</span> for regression.</p>
+    <input type="range" class="scrubber" id="st-scrub" min="0" max="0" step="1" value="0" aria-label="Scoring run" disabled>
+    <div class="card scatter-card" role="group" aria-labelledby="scatter-title">
+      <div class="scatter-side">
+        <div>
+          <h3 id="scatter-title">Correctness and maintainability</h3>
+          <p class="sub" id="scatter-sub"></p>
+        </div>
+        <div class="axis-pickers">
+          <div class="seg"><label class="seg-label" for="x-axis">X-axis</label><span class="select-wrap"><select id="x-axis" disabled></select></span></div>
+          <div class="seg"><label class="seg-label" for="y-axis">Y-axis</label><span class="select-wrap"><select id="y-axis" disabled></select></span></div>
+        </div>
+      </div>
+      <div class="chart scatter" id="scatter-wrap">
+        <svg id="scatter" role="img" aria-labelledby="scatter-title scatter-desc"><desc id="scatter-desc"></desc></svg>
+        <div class="tip" id="scatter-tip" hidden></div>
+      </div>
+      <ul class="hint">
+        <li>Play or drag the slider above to move the plot and table together.</li>
+        <li>Trails follow highlighted teams from the start of the chart window.</li>
+        <li>Click or tap a team to highlight it or remove it.</li>
+      </ul>
+    </div>
+    <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in both charts. Δ compares ranks with the preceding run. Changed scores briefly tint <span class="improvement">green</span> for improvement or <span class="regression">red</span> for regression.</p>
     <div class="table-scroll">
       <table id="table">
         <thead id="thead"></thead>
@@ -739,8 +798,8 @@ footer b { color: var(--ink); font-weight: 600; }
     prng: { title: 'PRNG match', remainingTitle: 'PRNG remaining', col: 'prng', pooled: true, max: 100, fmt: fmtPrng, domain: [0, 100], tick: (v) => v + '%', value: prngPct },
     sessions: { title: 'Sessions matched', remainingTitle: 'Sessions remaining', col: 'sessions', pooled: true, max: 'total', fmt: fmtInt, value: (r, p) => pooled(r, p, 'passing') },
     anim: { title: 'Animation frames matched', remainingTitle: 'Animation frames remaining', col: 'anim', pooled: true, max: 'anim_total', fmt: fmtInt, value: (r, p) => pooled(r, p, 'anim_matched') },
-    startup: { title: 'Startup time', col: 'speed', pooled: false, lowerIsBetter: true, fmt: (v) => fmtInt(Math.round(v)) + ' ms', tick: (v) => fmtInt(v), value: (r) => r.speed_startup_ms },
-    permove: { title: 'Time per move', col: 'speed', pooled: false, lowerIsBetter: true, fmt: (v) => v.toFixed(2) + ' ms', tick: (v) => v.toFixed(1), value: (r) => r.speed_per_move_ms },
+    startup: { title: 'Startup time', col: 'speed', pooled: false, lowerIsBetter: true, unit: 'ms', fmt: (v) => fmtInt(Math.round(v)) + ' ms', tick: (v) => fmtInt(v), value: (r) => r.speed_startup_ms },
+    permove: { title: 'Time per move', col: 'speed', pooled: false, lowerIsBetter: true, unit: 'ms', fmt: (v) => v.toFixed(2) + ' ms', tick: (v) => v.toFixed(1), value: (r) => r.speed_per_move_ms },
   };
   const CORRECTNESS_PARTS = [
     { col: 'base', title: 'Base', label: 'Base' },
@@ -884,8 +943,10 @@ footer b { color: var(--ink); font-weight: 600; }
   // The pinned run need not be inside it.
   // sort is the standings table's own order, independent of the chart metric:
   // key is 'team', 'speed', 'playable' or '<group>-<pool>' (e.g. 'prng-held').
-  const PHASE_ONE_DEFAULTS = { duration: DEFAULT_DURATION, end: null, metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
-  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
+  // xAxis and yAxis are the scatter's metrics. Phase two's match the official
+  // leaderboard's plot; phase one's has none, so it sets accuracy against speed.
+  const PHASE_ONE_DEFAULTS = { duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
+  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
   let DEFAULTS = PHASE_ONE_DEFAULTS;
   const phaseViews = new Map();
   let phaseRuns = { '1': [], '2': [] };
@@ -893,6 +954,14 @@ footer b { color: var(--ink); font-weight: 600; }
 
   // Object.hasOwn needs Safari 15.4.
   const hasOwn = (obj, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
+
+  const isPhaseMetric = (key) => hasOwn(METRICS, key) && (METRICS[key].phase ?? '1') === state.phase;
+  // Choosing the other axis's metric swaps the two, so they always differ.
+  function setAxis(axis, key) {
+    const other = axis === 'xAxis' ? 'yAxis' : 'xAxis';
+    if (state[other] === key) state[other] = state[axis];
+    state[axis] = key;
+  }
 
   // Applies a saved or linked view to state. highlight is a list of team names.
   // Returns whether it named the highlighted teams (possibly none).
@@ -919,7 +988,9 @@ footer b { color: var(--ink); font-weight: 600; }
         && saved.window[1] >= first && saved.window[0] <= last) {
       setDraggedWindow(...saved.window); // snapped, and live if it reached the latest run
     }
-    if (hasOwn(METRICS, saved.metric) && (METRICS[saved.metric].phase ?? '1') === state.phase) state.metric = saved.metric;
+    if (isPhaseMetric(saved.metric)) state.metric = saved.metric;
+    if (isPhaseMetric(saved.xAxis)) setAxis('xAxis', saved.xAxis);
+    if (isPhaseMetric(saved.yAxis)) setAxis('yAxis', saved.yAxis);
     if (hasOwn(POOL_TEXT, saved.pool)) state.pool = saved.pool;
     if (saved.display === 'matched' || saved.display === 'remaining') state.display = saved.display;
     if (Array.isArray(saved.yRange) && saved.yRange.length === 2
@@ -1005,7 +1076,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // keeping their own saved view until then.
   let lastForm = null;
   const savedForm = () => JSON.stringify({
-    v: STORE_VERSION, phase: state.phase, duration: state.duration, end: state.end, metric: state.metric, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
+    v: STORE_VERSION, phase: state.phase, duration: state.duration, end: state.end, metric: state.metric, xAxis: state.xAxis, yAxis: state.yAxis, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
   });
   function save() {
     const form = savedForm();
@@ -1027,6 +1098,7 @@ footer b { color: var(--ink); font-weight: 600; }
   //   utc_end=2026-10-14T19:43Z    where the window ends (absent: live, at the
   //                                latest run)
   //   teams=vtjeng,davidbau        highlighted team names (teams= is none)
+  //   x_axis=correctness  y_axis=composite   the scatter's metrics
   //   metric=prng  pool=holdout  sort=anim-holdout  dir=asc
   // Times are UTC to the minute; one without a zone is read as UTC. Other
   // parameters are left out at their defaults, but teams is always written:
@@ -1036,7 +1108,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // add to a shared link (utm_source, fbclid, from=...); those are kept as
   // they are. A value of ours that makes no sense falls back to its default.
   // Opening a link does not overwrite the saved view; the next change does.
-  const URL_KEYS = ['phase', 'as_of', 'duration', 'utc_end', 'teams', 'metric', 'pool', 'sort', 'dir', 'y_range', 'display'];
+  const URL_KEYS = ['phase', 'as_of', 'duration', 'utc_end', 'teams', 'metric', 'x_axis', 'y_axis', 'pool', 'sort', 'dir', 'y_range', 'display'];
   // Rounded up: a run at 13:45:39 is written 13:46, at or after it.
   const isoMinute = (ms) => new Date(ceilMinute(ms)).toISOString().slice(0, 16) + 'Z';
   // Date.parse reads a date-time without a zone as local time, but links are
@@ -1080,7 +1152,7 @@ footer b { color: var(--ink); font-weight: 600; }
     // The CSV's own pool names (pub, held) are accepted too, as in sort.
     const pool = word('pool');
     const display = word('display');
-    const linked = { metric: word('metric'), pool: poolFromUrl(pool), display: display === 'matched' || display === 'remaining' ? display : DEFAULTS.display, asOf: parseUtc(params.get('as_of')) };
+    const linked = { metric: word('metric'), xAxis: word('x_axis'), yAxis: word('y_axis'), pool: poolFromUrl(pool), display: display === 'matched' || display === 'remaining' ? display : DEFAULTS.display, asOf: parseUtc(params.get('as_of')) };
     if (params.has('duration')) linked.duration = parseDuration(word('duration'));
     if (params.has('utc_end')) linked.end = parseUtc(params.get('utc_end'));
     if (params.has('y_range')) linked.yRange = params.get('y_range').split(',').map((v) => v.trim() ? Number(v) : NaN);
@@ -1139,6 +1211,8 @@ footer b { color: var(--ink); font-weight: 600; }
     if (state.duration !== DEFAULTS.duration) put('duration', formatDuration(state.duration));
     if (state.end != null) put('utc_end', isoMinute(state.end));
     if (state.metric !== DEFAULTS.metric) put('metric', state.metric);
+    if (state.xAxis !== DEFAULTS.xAxis) put('x_axis', state.xAxis);
+    if (state.yAxis !== DEFAULTS.yAxis) put('y_axis', state.yAxis);
     if (state.pool !== DEFAULTS.pool) put('pool', POOL_URL[state.pool]);
     if (state.display !== DEFAULTS.display) put('display', state.display);
     if (state.yRange) put('y_range', state.yRange.join(','));
@@ -1282,9 +1356,16 @@ footer b { color: var(--ink); font-weight: 600; }
     view = { metric, maximum, i0, visible, series, present, t0: visible[0].t, t1 };
   }
 
+  const AXIS_PICKERS = [['x-axis', 'xAxis'], ['y-axis', 'yAxis']];
   function renderFilters() {
     for (const name of ['phase', 'metric', 'pool', 'display']) {
       document.querySelectorAll(`input[name="${name}"]`).forEach((el) => { el.checked = el.value === state[name]; });
+    }
+    for (const [id, axis] of AXIS_PICKERS) {
+      const options = Object.keys(METRICS).filter(isPhaseMetric).map(key => new Option(displayMetric(key).title, key));
+      // Replacing the options would close an open list, so only do it for new names.
+      if (options.map(o => o.text).join() !== [...$(id).options].map(o => o.text).join()) $(id).replaceChildren(...options);
+      $(id).value = state[axis];
     }
     // The range menu: the window's duration (a preset, or Custom with a
     // dragged, typed or linked one filled in), and where it ends.
@@ -1852,6 +1933,248 @@ footer b { color: var(--ink); font-weight: 600; }
     showHover(nearestIndex(d3.pointer(e, svg.node())[0]));
   }
 
+  // The scatter: every team at the run the standings show, one metric against
+  // another, with each highlighted team's path through the chart window.
+  const scatterSvg = d3.select('#scatter');
+  const scatterTip = $('scatter-tip');
+  const DOT_R = 5;
+  const HOVER_PX = 22; // a dot takes the pointer from this far away
+  let scatter = null; // the last render: scales, dots by team, frame signature
+  let scatterTeam = null; // the team under the pointer
+
+  // Bounds cover the whole window, so the frame holds still during playback.
+  // A metric with a fixed range zooms to quarters of it, as the official plot
+  // does, keeping the end that marks a perfect score.
+  function scatterDomain(metric, values) {
+    const [lo, hi] = d3.extent(values);
+    if (!metric.domain) return d3.scaleLinear().domain([0, hi || 1]).nice().domain();
+    const max = metric.domain[1];
+    const q = max / 4;
+    if (metric.lowerIsBetter) return [0, Math.max(q, Math.min(max, q * Math.ceil((hi ?? max) / q)))];
+    return [Math.min(3 * q, q * Math.floor((lo ?? 0) / q)), max];
+  }
+
+  function renderScatter() {
+    const mx = displayMetric(state.xAxis);
+    const my = displayMetric(state.yAxis);
+    const shown = snapshots[pinnedIndex() ?? snapshots.length - 1];
+    const score = (snap, team) => {
+      const r = snap.byTeam.get(team);
+      const x = r ? mx.value(r, state.pool) : null;
+      const y = r ? my.value(r, state.pool) : null;
+      return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+    };
+    // A linked run can lie outside the window; the bounds take it in too.
+    const values = [...new Set([...view.visible, shown])]
+      .flatMap(snap => [...snap.byTeam.keys()].map(team => score(snap, team))).filter(Boolean);
+
+    const margin = { top: 10, right: 12, bottom: 44, left: 58 };
+    const W = Math.max(200, $('scatter-wrap').clientWidth);
+    const side = W - margin.left - margin.right; // the plot itself is square
+    const H = side + margin.top + margin.bottom;
+    const x = d3.scaleLinear().domain(scatterDomain(mx, values.map(v => v.x))).range([margin.left, margin.left + side]);
+    const y = d3.scaleLinear().domain(scatterDomain(my, values.map(v => v.y))).range([margin.top + side, margin.top]);
+    // Only a change of run moves the dots; a new frame places them afresh.
+    const frame = JSON.stringify([state.phase, state.pool, state.display, state.xAxis, state.yAxis, W, x.domain(), y.domain()]);
+    const moves = scatter?.frame === frame && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const old = scatter?.dots ?? new Map();
+
+    const dots = new Map();
+    shown.byTeam.forEach((_, team) => {
+      const at = score(shown, team);
+      if (!at) return;
+      const to = [x(at.x), y(at.y)];
+      const before = old.get(team);
+      dots.set(team, {
+        team, at, to, now: moves && before ? before.now : to, place: before?.place, on: state.highlight.has(team),
+        path: view.visible.filter(s => s.t < shown.t).map(s => score(s, team)).filter(Boolean).map(p => [x(p.x), y(p.y)]),
+      });
+    });
+    scatter = { frame, dots, W, H, mx, my, shown };
+
+    scatterSvg.interrupt().attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H);
+    let g = scatterSvg.select('g.plot');
+    if (g.empty()) {
+      g = scatterSvg.append('g').attr('class', 'plot');
+      for (const layer of ['axes', 'trails', 'teams']) g.append('g').attr('class', layer);
+    }
+    const axes = g.select('.axes');
+    axes.selectAll('*').remove();
+    const line = (v, a, b, c, d) => axes.append('line').attr('x1', a).attr('y1', b).attr('x2', c).attr('y2', d)
+      .style('stroke', v === 0 ? 'var(--axis)' : 'var(--grid)');
+    const text = (label, px, py, anchor) => axes.append('text').attr('x', px).attr('y', py).attr('text-anchor', anchor).text(label);
+    // A zoomed fixed range is ticked at the quarters it zooms to.
+    const ticks = (m, scale) => m.domain ? d3.range(0, 5).map(i => i * m.domain[1] / 4)
+      .filter(v => v >= scale.domain()[0] && v <= scale.domain()[1]) : scale.ticks(5);
+    for (const v of ticks(mx, x)) {
+      line(v, x(v), margin.top, x(v), margin.top + side);
+      text((mx.tick ?? d3.format('~s'))(v), x(v), margin.top + side + 17, 'middle');
+    }
+    for (const v of ticks(my, y)) {
+      line(v, margin.left, y(v), margin.left + side, y(v));
+      text((my.tick ?? d3.format('~s'))(v), margin.left - 8, y(v), 'end').attr('dy', '0.32em');
+    }
+    const axisTitle = m => m.title + (m.unit ? ` (${m.unit})` : '') + (m.lowerIsBetter ? ', lower is better' : '');
+    text(axisTitle(mx), margin.left + side / 2, H - 6, 'middle').attr('class', 'axis-title');
+    text(axisTitle(my), 0, 0, 'middle').attr('class', 'axis-title')
+      .attr('transform', `translate(12,${margin.top + side / 2}) rotate(-90)`);
+
+    // Highlighted teams are drawn last, above the grey ones.
+    const list = [...dots.values()].sort((a, b) => a.on - b.on);
+    const teams = g.select('.teams').selectAll('g.team-dot').data(list, d => d.team).join(enter => {
+      const el = enter.append('g').attr('class', 'team-dot').attr('data-team', d => d.team);
+      el.append('circle').attr('r', DOT_R);
+      el.append('text').text(d => d.team);
+      return el;
+    }).order().classed('is-on', d => d.on);
+    teams.select('circle').style('fill', d => d.on ? seriesPaint(d.team, scatterSvg) : 'var(--context)')
+      .style('stroke', 'var(--surface)').attr('stroke-width', 2);
+    teams.select('text').each(function (d) { d.width = this.getComputedTextLength(); });
+    placeLabels([...list].reverse(), { x0: margin.left, x1: margin.left + side, y0: margin.top, y1: margin.top + side });
+    teams.select('text').style('visibility', d => d.place ? null : 'hidden') // (still measurable)
+      .attr('x', d => d.place?.dx).attr('y', d => d.place?.dy);
+
+    drawScatterTrails();
+    moveScatter();
+    if (moves) {
+      const from = new Map(list.map(d => [d.team, d.now]));
+      // The same pace as the table rows, which move with the dots.
+      scatterSvg.transition().duration(360).ease(d3.easeCubicOut).tween('move', () => t => {
+        for (const d of dots.values()) d.now = [0, 1].map(k => from.get(d.team)[k] + (d.to[k] - from.get(d.team)[k]) * t);
+        moveScatter();
+      });
+    }
+
+    $('scatter-title').textContent = `${mx.title} and ${inSentence(my.title)}`;
+    $('scatter-sub').textContent = `${dots.size} of ${shown.byTeam.size} teams have both scores in this run.`;
+    $('scatter-desc').textContent = `Scatter plot of ${inSentence(my.title)} against ${inSentence(mx.title)} for ${dots.size} teams at ${fmtTime.format(shown.t)}. The standings table below lists the values.`;
+    showScatterTip();
+  }
+
+  // A label keeps its side of the dot while that side is clear, so labels do
+  // not flip during playback. One with no clear side is hidden; pointing at
+  // the dot still names the team.
+  function placeLabels(list, frame) {
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const overlap = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+    // Above and below, a label slides sideways to stay inside the plot.
+    const sides = {
+      right: () => [DOT_R + 4, 4],
+      left: d => [-DOT_R - 4 - d.width, 4],
+      above: d => [clamp(-d.width / 2, frame.x0 - d.to[0], frame.x1 - d.to[0] - d.width), -DOT_R - 5],
+      below: d => [clamp(-d.width / 2, frame.x0 - d.to[0], frame.x1 - d.to[0] - d.width), DOT_R + 13],
+    };
+    const taken = list.map(d => ({ team: d.team, x0: d.to[0] - DOT_R, x1: d.to[0] + DOT_R, y0: d.to[1] - DOT_R, y1: d.to[1] + DOT_R }));
+    for (const d of list) {
+      const last = d.place?.side;
+      d.place = null;
+      for (const side of last ? [last, ...Object.keys(sides)] : Object.keys(sides)) {
+        const [dx, dy] = sides[side](d);
+        // The 12px text reaches about 10px above its baseline and 3px below.
+        const box = { team: d.team, x0: d.to[0] + dx, x1: d.to[0] + dx + d.width, y0: d.to[1] + dy - 10, y1: d.to[1] + dy + 3 };
+        if (box.x0 < frame.x0 || box.x1 > frame.x1 || box.y0 < frame.y0 || box.y1 > frame.y1
+          || taken.some(other => other.team !== d.team && overlap(box, other))) continue;
+        d.place = { side, dx, dy };
+        taken.push(box);
+        break;
+      }
+    }
+  }
+
+  // Highlighted teams keep their trails; a grey team shows one under the pointer.
+  function drawScatterTrails() {
+    scatterSvg.select('.trails').selectAll('path')
+      .data([...scatter.dots.values()].filter(d => d.on || d.team === scatterTeam), d => d.team).join('path')
+      .attr('data-team', d => d.team).attr('fill', 'none')
+      .style('stroke', d => d.on ? seriesPaint(d.team, scatterSvg) : 'var(--ink-2)')
+      .attr('stroke-width', d => d.team === scatterTeam ? 2.5 : 1.5)
+      .attr('stroke-opacity', d => d.team === scatterTeam ? 1 : 0.55)
+      .attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round');
+  }
+  // Each trail ends at its dot, wherever the dot is on its way to the run.
+  function moveScatter() {
+    scatterSvg.selectAll('g.team-dot').attr('transform', d => `translate(${d.now})`);
+    scatterSvg.select('.trails').selectAll('path').attr('d', d => d3.line()([...d.path, d.now]));
+  }
+
+  function setScatterTeam(team) {
+    if (team === scatterTeam) return;
+    scatterTeam = team;
+    drawScatterTrails();
+    moveScatter();
+    showScatterTip();
+  }
+  function showScatterTip() {
+    const d = scatter.dots.get(scatterTeam);
+    scatterTip.hidden = !d;
+    if (!d) return;
+    const time = document.createElement('div');
+    time.className = 'tip-time';
+    time.textContent = fmtTime.format(scatter.shown.t);
+    const rows = document.createElement('ol');
+    const row = (key, value, name) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = value;
+      const span = document.createElement('span');
+      span.className = 'name';
+      span.textContent = name;
+      li.append(key, b, span);
+      rows.append(li);
+    };
+    const swatch = document.createElement('span');
+    swatch.className = 'linekey';
+    if (d.on) setSwatch(swatch, d.team);
+    else swatch.style.setProperty('--c', 'var(--ink-2)');
+    row(swatch, d.team, '');
+    for (const [m, v] of [[scatter.mx, d.at.x], [scatter.my, d.at.y]]) row(document.createElement('span'), m.fmt(v), m.title);
+    const act = document.createElement('p');
+    act.className = 'act';
+    act.textContent = d.on ? 'Click to remove the highlight.' : 'Click to highlight.';
+    scatterTip.replaceChildren(time, rows, act);
+    const w = scatterTip.offsetWidth;
+    const h = scatterTip.offsetHeight;
+    const left = d.to[0] + 14 + w > scatter.W ? d.to[0] - 14 - w : d.to[0] + 14;
+    const top = Math.max(0, Math.min(scatter.H - h, d.to[1] - h / 2));
+    scatterTip.style.transform = `translate(${Math.max(0, left)}px, ${top}px)`;
+  }
+
+  function wireScatter() {
+    for (const [id, axis] of AXIS_PICKERS) {
+      $(id).addEventListener('change', () => {
+        stopPlayback();
+        setAxis(axis, $(id).value);
+        renderFilters(); // (the other picker may have swapped)
+        renderScatter();
+        commit();
+      });
+    }
+    const node = scatterSvg.node();
+    const teamAt = (e) => {
+      if (!scatter) return null;
+      const [px, py] = d3.pointer(e, node);
+      const near = d3.least(scatter.dots.values(), d => Math.hypot(d.now[0] - px, d.now[1] - py));
+      return near && Math.hypot(near.now[0] - px, near.now[1] - py) <= HOVER_PX ? near.team : null;
+    };
+    node.addEventListener('pointermove', e => {
+      const team = teamAt(e);
+      node.style.cursor = team ? 'pointer' : '';
+      setScatterTeam(team);
+    });
+    const clear = () => { if (scatter) setScatterTeam(null); };
+    node.addEventListener('pointerleave', clear);
+    // A tap leaves its tooltip open; a tap elsewhere closes it.
+    document.addEventListener('pointerdown', e => { if (!node.contains(e.target)) clear(); });
+    window.addEventListener('resize', clear);
+    // Label positions depend on text widths, which change as fonts arrive.
+    document.fonts.addEventListener('loadingdone', () => { if (view) renderScatter(); });
+    node.addEventListener('click', e => {
+      const team = teamAt(e);
+      setScatterTeam(team);
+      if (team) toggleHighlight(team);
+    });
+  }
+
   const PHASE_ONE_GROUPS = [
     { col: 'points', metric: 'points', label: 'Points' },
     { col: 'prng', metric: 'prng', label: 'PRNG' },
@@ -2202,6 +2525,7 @@ footer b { color: var(--ink); font-weight: 600; }
     renderChart();
     renderMini();
     renderTable();
+    renderScatter();
   }
 
   function pin(i) {
@@ -2210,6 +2534,7 @@ footer b { color: var(--ink); font-weight: 600; }
     state.pinned = pinFor(i);
     renderChart();
     renderTable();
+    renderScatter();
     writeUrl();
   }
 
@@ -2231,6 +2556,11 @@ footer b { color: var(--ink); font-weight: 600; }
       const i = runForKey(key);
       $(id).setAttribute('aria-disabled', String(i == null || i === at));
     }
+    const scrub = $('st-scrub');
+    const runs = view?.visible.length ?? 0;
+    scrub.max = Math.max(0, runs - 1);
+    scrub.value = at - (view?.i0 ?? 0); // (the browser clamps a run outside the window to the nearer end)
+    scrub.setAttribute('aria-valuetext', snapshots[at] ? fmtTime.format(snapshots[at].t) : '');
     const playing = playbackTimer != null;
     const label = playing ? 'Pause scoring runs' : 'Play scoring runs';
     const play = $('st-play');
@@ -2263,6 +2593,7 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function navigateRuns(e) {
+    if (e.target.matches('select')) return; // arrows choose an option there
     if (!view || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(e.key)) return;
     e.preventDefault();
     stopPlayback();
@@ -2285,7 +2616,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // not been applied, and a change would be lost.
   function setControlsEnabled(on) {
     document.body.classList.toggle('loading', !on);
-    document.querySelectorAll('.opts input, #range, .st-nav button').forEach((el) => { el.disabled = !on; });
+    document.querySelectorAll('.opts input, #range, .st-nav button, .scrubber, .axis-pickers select').forEach((el) => { el.disabled = !on; });
   }
 
   // The range menu: a button that opens two groups of radio buttons, the
@@ -2514,6 +2845,12 @@ footer b { color: var(--ink); font-weight: 600; }
     $('fit-highlighted').addEventListener('click', fitHighlighted);
     $('standings').addEventListener('keydown', navigateRuns);
     $('st-play').addEventListener('click', togglePlayback);
+    $('st-scrub').addEventListener('input', () => {
+      const i = view.i0 + Number($('st-scrub').value); // before pausing redraws the slider
+      stopPlayback();
+      pin(i);
+    });
+    wireScatter();
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlayback(); });
     for (const [id, key] of RUN_BUTTONS) {
       $(id).addEventListener('click', () => {
@@ -2583,6 +2920,7 @@ footer b { color: var(--ink); font-weight: 600; }
         hideHover();
         renderChart();
         renderMini();
+        renderScatter();
       });
     }).observe(chartEl);
   }

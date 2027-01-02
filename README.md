@@ -100,6 +100,10 @@ the address bar, so a copied link reproduces the view:
   switching views reverses their direction to preserve that choice.
 - `teams`: a comma-separated list of highlighted team names. Colours and bands
   belong to team identities, so selection order does not change their appearance.
+- `x_axis` and `y_axis`: the scatter plot's metrics, named as in `metric`.
+  Phase two defaults to `correctness` and `maintainability`, as on the official
+  leaderboard; phase one defaults to `points` and `permove`. Choosing the
+  metric already on the other axis swaps the two.
 - `metric`, `pool` (`combined`, `public`, `holdout`), `sort` (a table column:
   `team`, `speed`, `playable` or a score and pool such as `points-public`) and
   `dir` (`asc` or `desc`).
@@ -140,6 +144,14 @@ loads, unchanged displayed values, missing values, and pool switches stay
 neutral, as do Matched/Remaining switches. Reduced-motion preferences skip
 movement and fading.
 
+A square scatter plot above the table sets one metric against another at the
+run the table shows. The same buttons, keys and slider move both. Highlighted
+teams leave a trail from the start of the chart window; pointing at another
+team shows its trail. The axes cover every run in the window, so they hold
+still during playback. Metrics with a fixed maximum zoom to quarters of it.
+Teams missing either score have no dot, and labels without clear space are
+hidden until the reader points at the dot.
+
 The Δ column compares each team's rank with the preceding
 scoring run, using the current sort direction and pool. `new` means the team had
 no rank in that order in the preceding run; a dash means unchanged, unranked, or
@@ -179,6 +191,11 @@ buttons, keyboard navigation, endpoints, playback, held-key pacing, green/red
 cell tints, unchanged ranks and scores, focus, scroll, and responsive button
 placement. The reported July 13 runs verify stable column widths on desktop
 and phone layouts when startup time changes from four digits to three.
+
+`tests/scatter.cjs` checks the scatter's default axes, square frame, label
+placement, trails, highlighting, axis choices and links, and that the player,
+slider and table stay on the same run, with pointer, keyboard and touch. Run it
+with the same server.
 
 `tests/refresh.cjs` starts its own HTTP server to check conditional CSV requests,
 five-minute polling, return-to-tab refreshes, overlapping requests, retained
