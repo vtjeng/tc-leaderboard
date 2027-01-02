@@ -95,6 +95,46 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     await page.locator('label:has(#pool-pub)').click();
     assert.equal(range(page), null, 'pool changes reset the scale');
 
+    // Log scale: phase one's default. Zero stays on it, each power of ten gets
+    // the same room, and fixed bounds survive a change of scale.
+    const scaled = name => page.locator(`label:has(#scale-${name})`).click();
+    const param = key => page.evaluate(k => new URLSearchParams(location.search).get(k), key);
+    await page.goto(`${base}?phase=1&teams=vtjeng&duration=all`);
+    await ready(page);
+    assert.equal(await page.locator('#scale-log').isChecked(), true);
+    assert.equal(await param('scale'), null, 'the default stays out of the link');
+    const labels = () => page.locator('#svg text[text-anchor="end"]').evaluateAll(els => Object.fromEntries(els.map(el => [el.textContent, +el.getAttribute('y')])));
+    const log = await labels();
+    assert.deepEqual(Object.keys(log).sort(), ['0', '1', '10', '100', '10k', '1k']);
+    const decade = log['1k'] - log['10k'];
+    assert.ok(Math.abs(log['100'] - log['1k'] - decade) < decade * 0.02, 'equal room per power of ten'); // The linear start bends 100 by under 2%.
+    const box = await page.locator('.card').boundingBox();
+    await scaled('linear');
+    assert.equal(await param('scale'), 'linear');
+    assert.deepEqual(await page.locator('.card').boundingBox(), box, 'a change of scale moves nothing else');
+    const linear = await labels();
+    assert.ok(Math.abs((linear['0'] - linear['10k']) / (linear['0'] - linear['5k']) - 2) < 0.001);
+    await fit.click();
+    const bounds = await param('y_range');
+    await scaled('log');
+    assert.equal(await param('y_range'), bounds);
+    await reset.click();
+    // Every metric has a readable log axis, and Fit keeps its teams in view.
+    for (const metric of ['points', 'prng', 'sessions', 'anim', 'startup', 'permove']) {
+      await page.locator(`label:has(#metric-${metric})`).click();
+      for (const act of ['automatic', 'fitted']) {
+        if (act === 'fitted') await fit.click();
+        const ys = Object.values(await labels());
+        assert.ok(ys.length >= 3 && ys.every(Number.isFinite), `${metric}, ${act}: ${ys.length} ticks`);
+        assert.equal(await page.locator('#svg path.line').evaluateAll(els => els.some(el => /NaN|Infinity/.test(el.getAttribute('d')))), false);
+      }
+    }
+    // Each phase keeps its own scale.
+    await page.locator('label:has(#phase-two)').click();
+    assert.equal(await page.locator('#scale-linear').isChecked(), true);
+    await page.locator('label:has(#phase-one)').click();
+    assert.equal(await page.locator('#scale-log').isChecked(), true);
+
     // Invalid bounds must not produce a broken or reversed axis.
     for (const invalid of ['10,10', '20,10', ',10', 'NaN,10', '0,Infinity']) {
       await page.goto(`${base}?phase=1&teams=vtjeng&y_range=${invalid}`);
@@ -102,7 +142,7 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
       assert.equal(range(page), null);
     }
     assert.deepEqual(errors, []);
-    console.log('Real CSV: fixed scaling, drag, selection, resize, keyboard, persistence, reset and invalid links passed.');
+    console.log('Real CSV: fixed scaling, drag, selection, resize, keyboard, persistence, reset, log scale and invalid links passed.');
 
     // Two runs after the scoring cutoff: flat, zero, missing, and bounded percentage data.
     const context = await browser.newContext();

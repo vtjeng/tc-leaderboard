@@ -29,7 +29,9 @@ at phase one's deadline (00:00 UTC that day) and gives the
 `data/phase-two.csv` separately tracks every version of
 `leaderboard/phase2/data.json`, using `generatedAt` as the scoring-run timestamp.
 It stores composite, correctness, maintainability, Delta Efficiency, readability,
-and the four correctness components, including evaluation statuses. Missing scores
+and the four correctness components, including evaluation statuses. It ends with
+the run of 2027-01-01 02:35 UTC, which the judge labelled "final readability";
+later runs are left out too. Missing scores
 stay empty; provisional scores retain the values published by the judge. The same
 refresh job rebuilds and commits both CSVs.
 
@@ -59,8 +61,7 @@ immediately, run `gh workflow run update.yml`.
 `index.html` loads the CSV directly from GitHub's `main` branch and charts one
 metric per team over time. Data updates need no dashboard deployment. The page
 checks for new data every five minutes and when the reader returns to the tab
-or window. Phase two's live lines carry the last known score forward to the present in the
-chart and overview; hover labels retain the actual scoring-run time. Conditional
+or window. Lines end at the latest run. Conditional
 requests reuse the cached CSV when it has not changed.
 GitHub's raw-file response currently advertises a five-minute cache lifetime,
 so even a hard refresh does not guarantee an immediate update after a commit.
@@ -95,6 +96,10 @@ the address bar, so a copied link reproduces the view:
   with padding, then holds those bounds as the window or highlights change.
   Values outside the bounds are clipped. Click it again to refit;
   **Reset**, or changing the metric or pool, restores automatic scaling.
+- `scale`: `log` or `linear`, for the score axes of both plots and the overview.
+  Phase one defaults to `log`, as its remainders run from tens of thousands to
+  zero; phase two defaults to `linear`. The log scale is d3's symlog: it shows
+  zero and is close to linear below the metric's `logFrom` value.
 - `display`: absent or `remaining` shows unmatched Points, PRNG, Sessions,
   and Anim in both the chart and standings; `matched` shows matched values.
   The global Matched/Remaining switch converts fixed bounds (98–100% PRNG
@@ -235,8 +240,7 @@ mapping and the distinction between zero, missing, and provisional scores.
 immediate tooltips with mouse, keyboard and touch, dismissal, viewport bounds,
 and tablet table width. Run it with the same server.
 
-`tests/latest.cjs` checks that live lines reach the present in phase two and
-stop at the final run in phase one,
+`tests/latest.cjs` checks that lines stop at the final run in both phases,
 including the overview, refreshes without new data, real scoring-run timestamps,
 historical gaps, zero and missing scores, frozen windows, and phone layouts.
 Run it with the same server.

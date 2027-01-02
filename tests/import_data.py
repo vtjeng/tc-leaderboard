@@ -2,13 +2,14 @@
 import csv
 import unittest
 
-from update_data import OUT, PHASE_ONE_FINAL_RUN, phase_two_rows
+from update_data import OUT, PHASE_ONE_FINAL_RUN, PHASE_TWO_FINAL_RUN, phase_two_rows
 
 
-class PhaseOneHistory(unittest.TestCase):
-    def test_ends_with_the_official_final_run(self):
-        with OUT.open() as f:
-            self.assertEqual(max(row["snapshot_ts"] for row in csv.DictReader(f)), PHASE_ONE_FINAL_RUN)
+class Histories(unittest.TestCase):
+    def test_end_with_the_final_runs(self):
+        for path, final in [(OUT, PHASE_ONE_FINAL_RUN), (OUT.with_name("phase-two.csv"), PHASE_TWO_FINAL_RUN)]:
+            with path.open() as f:
+                self.assertEqual(max(row["snapshot_ts"] for row in csv.DictReader(f)), final)
 
 
 class PhaseTwoImport(unittest.TestCase):

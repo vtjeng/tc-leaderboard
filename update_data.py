@@ -26,6 +26,9 @@ PHASE_TWO_PATH = "leaderboard/phase2/data.json"
 # https://mazesofmenace.ai/leaderboard/phase1/. The judge's later runs scored
 # commits made after the deadline, so they are left out.
 PHASE_ONE_FINAL_RUN = "2026-11-29T01:44:14.248Z"
+# Phase two closed at 00:00 UTC on January 1, 2027. The judge labelled this run
+# "final readability"; it has the last scores of every eligible team.
+PHASE_TWO_FINAL_RUN = "2027-01-01T02:35:23.322Z"
 OUT = Path(__file__).resolve().parent / "data" / "leaderboard.csv"
 
 # Same order and fallback as resolveCategory() in the leaderboard page.
@@ -222,7 +225,8 @@ def main():
         rebuild(repo, DATA_PATH, OUT, COLUMNS, team_rows, "timestamp",
                 last=PHASE_ONE_FINAL_RUN)
         rebuild(repo, PHASE_TWO_PATH, OUT.with_name("phase-two.csv"),
-                PHASE_TWO_COLUMNS, phase_two_rows, "generatedAt")
+                PHASE_TWO_COLUMNS, phase_two_rows, "generatedAt",
+                last=PHASE_TWO_FINAL_RUN)
 
 
 if __name__ == "__main__":

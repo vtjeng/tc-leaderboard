@@ -93,6 +93,8 @@ const labelsOverlap = page => page.evaluate(() => {
       await still('zooming');
       await page.locator('#y-axis').selectOption('diff-readability');
       await still('changing an axis');
+      await page.locator('label:has(#scale-log)').click();
+      await still('changing the scale');
       for (let i = 0; i < 4; i += 1) await page.locator('#tbody .key[aria-pressed="false"]').first().click(); // Enough to overflow the legend.
       await page.evaluate(() => scrollTo(0, 0));
       await still('highlighting more teams');
@@ -252,6 +254,16 @@ const labelsOverlap = page => page.evaluate(() => {
     await page.locator('#y-axis').selectOption('delta-efficiency'); // Out of 50, so its quarters are 12.5 wide.
     near((await plot(page)).dots.Alpha, [0.4, 0.6], 'Alpha at 70, 30 of 50');
     assert.deepEqual([await param(page, 'x_axis'), await param(page, 'y_axis')], ['maintainability', 'delta-efficiency']);
+    // Both axes follow the scale switch.
+    await page.locator('#zoom-in').click();
+    await page.locator('label:has(#scale-log)').click();
+    assert.equal(await zoomed(page), 1, 'new bounds start unzoomed');
+    const logged = await plot(page);
+    assert.ok(logged.dots.Alpha[0] > 0.4 && logged.dots.Alpha[1] > 0.6 && logged.dots.Alpha.every(v => v < 1), 'a log scale raises middling scores');
+    assert.equal(await param(page, 'scale'), 'log');
+    await page.locator('#zoom-fit').click();
+    assert.ok((await plot(page)).ticks.length >= 6, 'zoomed log axes keep their ticks'); // Two titles, and two ticks an axis.
+    await page.locator('label:has(#scale-linear)').click();
     const shared = await page.evaluate(() => location.href);
     await page.locator('label:has(#phase-one)').click();
     assert.deepEqual([await page.locator('#x-axis').inputValue(), await page.locator('#y-axis').inputValue()], ['points', 'permove']);
