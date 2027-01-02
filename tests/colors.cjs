@@ -104,7 +104,7 @@ const styles = page => page.locator('#tbody tr .key[aria-pressed="true"]').evalu
     for (const width of [1280, 768, 390]) { // Desktop, tablet, and phone.
       await page.setViewportSize({ width, height: 900 });
       // Wait for the chart's resize observer to finish before measuring the settled page.
-      await page.waitForFunction(() => document.querySelector('#svg').getAttribute('width') === String(Math.max(280, document.querySelector('#chart').clientWidth)));
+      await page.waitForFunction(() => document.querySelector('#svg').getAttribute('width') === String(Math.max(200, document.querySelector('#chart').clientWidth)));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
     assert.deepEqual(errors, []);

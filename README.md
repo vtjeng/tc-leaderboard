@@ -89,7 +89,7 @@ the address bar, so a copied link reproduces the view:
   **Fit highlighted** fits the highlighted teams in the current time window
   with padding, then holds those bounds as the window or highlights change.
   Values outside the bounds are clipped. Click it again to refit;
-  **Reset Y-axis**, or changing the metric or pool, restores automatic scaling.
+  **Reset**, or changing the metric or pool, restores automatic scaling.
 - `display`: absent or `remaining` shows unmatched Points, PRNG, Sessions,
   and Anim in both the chart and standings; `matched` shows matched values.
   The global Matched/Remaining switch converts fixed bounds (98–100% PRNG
@@ -100,6 +100,7 @@ the address bar, so a copied link reproduces the view:
   switching views reverses their direction to preserve that choice.
 - `teams`: a comma-separated list of highlighted team names. Colours and bands
   belong to team identities, so selection order does not change their appearance.
+- `plot`: `scatter` for the two-metric plot (absent: one metric over time).
 - `x_axis` and `y_axis`: the scatter plot's metrics, named as in `metric`.
   Phase two defaults to `correctness` and `maintainability`, as on the official
   leaderboard; phase one defaults to `points` and `permove`. Choosing the
@@ -144,13 +145,23 @@ loads, unchanged displayed values, missing values, and pool switches stay
 neutral, as do Matched/Remaining switches. Reduced-motion preferences skip
 movement and fading.
 
-A square scatter plot above the table sets one metric against another at the
-run the table shows. The same buttons, keys and slider move both. Highlighted
-teams leave a trail from the start of the chart window; pointing at another
-team shows its trail. The axes cover every run in the window, so they hold
-still during playback. Metrics with a fixed maximum zoom to quarters of it.
-Teams missing either score have no dot, and labels without clear space are
-hidden until the reader points at the dot.
+The chart card switches between two plots: **Over time**, one metric's history,
+and **Two metrics**, a square scatter of one metric against another at the run
+the table shows. Both fill the same frame and keep the plot switch, range,
+legend and overview in place, so switching moves nothing. Playback carries on
+across a switch.
+
+In the scatter, highlighted teams leave a trail that thins and fades with age,
+back to the start of the chart window; pointing at another team shows its
+trail. The axes cover every run in the window, so they hold still during
+playback. Metrics with a fixed maximum start at a quarter of it. Teams missing
+either score have no dot, and labels without clear space are hidden until the
+reader points at the dot. The overview charts the Y-axis metric.
+
+Zoom with the buttons, a pinch, or Ctrl or ⌘ + scroll, and drag to pan. With
+the plot focused, `+`, `-` and `0` zoom and reset, and Shift + arrows pan.
+**Fit highlighted** zooms to where the highlighted teams are in the run shown.
+Zoom lasts for the visit and resets when the axes' bounds change.
 
 The Δ column compares each team's rank with the preceding
 scoring run, using the current sort direction and pool. `new` means the team had
@@ -193,7 +204,8 @@ placement. The reported July 13 runs verify stable column widths on desktop
 and phone layouts when startup time changes from four digits to three.
 
 `tests/scatter.cjs` checks the scatter's default axes, square frame, label
-placement, trails, highlighting, axis choices and links, and that the player,
+placement, trails, zoom, highlighting, axis choices and links; that switching
+plots, zooming and stepping through runs move nothing else; and that the player,
 slider and table stay on the same run, with pointer, keyboard and touch. Run it
 with the same server.
 

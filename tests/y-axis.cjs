@@ -64,7 +64,7 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     for (const [width, height] of [[390, 664], [390, 844], [320, 568], [844, 390], [640, 800], [900, 800]]) {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(() => document.querySelector('#svg').getAttribute('width') ===
-        String(Math.max(280, document.querySelector('#chart').clientWidth)));
+        String(Math.max(200, document.querySelector('#chart').clientWidth)));
       assert.equal(range(page), fitted);
       assert.deepEqual(await ticks(page), fittedTicks);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

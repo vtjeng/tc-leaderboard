@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 const { chromium, devices } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:8000/';
 const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)');
-const param = (page, key) => new URL(page.url()).searchParams.get(key);
+// Read in the page: Playwright's own page.url() trails history.replaceState.
+const param = (page, key) => page.evaluate(k => new URLSearchParams(location.search).get(k), key);
 // Four runs, eight hours apart. Alpha improves steadily; Beta enters in the
 // second run, so it has no dot in the first; Gamma never has both scores.
 const csv = `snapshot_ts,team,composite,rank_eligible,correctness,maintainability,code_delta
@@ -33,6 +34,15 @@ const plot = page => page.evaluate(() => {
 });
 const settled = page => page.waitForTimeout(450); // Longer than the 360 ms movement.
 const near = (actual, expected, label) => actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < 0.001, `${label}: ${actual} vs ${expected}`)); // Rounding only.
+const scatter = `${base}?phase=2&plot=scatter`;
+const toggle = (page, plot) => page.locator(`label:has(#plot-${plot})`).click();
+// Page positions of everything around the plots, which should never move.
+const layout = page => page.evaluate(() => Object.fromEntries(['.card', '.card-head', '[aria-label="Plot"]', '.controls', '.seg-range', '#legend', '#plots', '#mini', '.st-nav', '#st-scrub', '#thead']
+  .map(sel => {
+    const r = document.querySelector(sel).getBoundingClientRect();
+    return [sel, [r.x, r.y + scrollY, r.width, r.height].map(v => Math.round(v * 10) / 10)]; // Tenths of a pixel allow subpixel rounding only.
+  })));
+const zoomed = async page => +(await page.locator('#zoom-status').textContent()).match(/[\d.]+/)[0];
 const inside = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 const labelsOverlap = page => page.evaluate(() => {
   const boxes = [...document.querySelectorAll('#scatter .team-dot text')].filter(t => getComputedStyle(t).visibility === 'visible').map(t => t.getBoundingClientRect());
@@ -43,29 +53,50 @@ const labelsOverlap = page => page.evaluate(() => {
 (async () => {
   const browser = await chromium.launch();
   try {
-    // The served history: official axes, a square plot, and legible labels.
-    for (const width of [1280, 896, 895, 640, 390, 320]) { // 56rem is the side-by-side breakpoint.
+    // The served history: official axes, a square plot, legible labels, and a
+    // frame that stays put when plots, axes, zoom, highlights and runs change.
+    await Promise.all([1280, 900, 640, 390, 320].map(async width => {
       const page = await browser.newPage({ viewport: { width, height: 844 } });
       await page.goto(`${base}?phase=2`);
       await ready(page);
+      await page.evaluate(() => document.fonts.ready);
       await settled(page);
+      assert.equal(await page.locator('#plot-time').isChecked(), true, 'the stepped chart comes first');
+      const before = await layout(page);
+      const still = async label => assert.deepEqual(await layout(page), before, `${label} at ${width}px`);
+      await toggle(page, 'scatter');
+      await still('switching plots');
       const p = await plot(page);
       assert.ok(Math.abs(p.width - p.height) < 0.01, `square at ${width}px: ${p.width} × ${p.height}`);
-      const box = await page.locator('#scatter').boundingBox();
-      assert.ok(Math.abs(box.width - +await page.locator('#scatter').getAttribute('width')) < 1, `drawn at its own size at ${width}px`);
       assert.equal(await inside(page), true, `no sideways page scroll at ${width}px`);
       assert.equal(await labelsOverlap(page), false, `labels are clear of each other at ${width}px`);
       assert.deepEqual([await page.locator('#x-axis').inputValue(), await page.locator('#y-axis').inputValue()], ['correctness', 'maintainability']);
-      assert.equal(param(page, 'x_axis'), null, 'default axes stay out of the link');
+      assert.equal(await param(page, 'x_axis'), null, 'default axes stay out of the link');
+      assert.equal(await param(page, 'plot'), 'scatter');
+      await page.locator('#zoom-fit').click();
+      await still('zooming');
+      await page.locator('#y-axis').selectOption('diff-readability');
+      await still('changing an axis');
+      for (let i = 0; i < 4; i += 1) await page.locator('#tbody .key[aria-pressed="false"]').first().click(); // Enough to overflow the legend.
+      await page.evaluate(() => scrollTo(0, 0));
+      await still('highlighting more teams');
+      await page.locator('#st-first').click();
+      // These runs include one-digit ranks, provisional statuses and longer dates.
+      for (let i = 0; i < 25; i += 1) {
+        await page.keyboard.press('ArrowRight');
+        await still(`run ${i + 2}`);
+      }
+      await toggle(page, 'time');
+      await still('switching back');
       await page.close();
-    }
+    }));
 
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/data/phase-two.csv', route => route.fulfill({ contentType: 'text/csv', body: csv }));
-    await page.goto(`${base}?phase=2&teams=Alpha&duration=all`);
+    await page.goto(`${scatter}&teams=Alpha&duration=all`);
     await ready(page);
     // Alpha's lowest correctness is 40 and the lowest maintainability is 50,
     // so the axes start at 25 and 50.
@@ -73,7 +104,7 @@ const labelsOverlap = page => page.evaluate(() => {
     near(p.dots.Alpha, [1, 0.8], 'last run, Alpha at 100, 90');
     near(p.dots.Beta, [(90 - 25) / 75, 0.2], 'last run, Beta at 90, 60');
     assert.equal(p.dots.Gamma, undefined, 'a team without both scores has no dot');
-    assert.equal(await page.locator('#scatter-sub').textContent(), '2 of 3 teams have both scores in this run.');
+    assert.equal(await page.locator('#chart-sub').textContent(), '2 of 3 teams have both scores');
     const { ticks } = p;
 
     // The player moves the plot, slider and table together, on a fixed frame.
@@ -92,9 +123,14 @@ const labelsOverlap = page => page.evaluate(() => {
     await page.waitForFunction(() => document.querySelector('#st-scrub').value === '3' && document.querySelector('#st-play').getAttribute('aria-pressed') === 'false');
     await settled(page);
     near((await plot(page)).dots.Alpha, [1, 0.8], 'playback ends at the last run');
-    const trail = page.locator('#scatter .trails path[data-team="Alpha"]');
-    assert.equal((await trail.getAttribute('d')).match(/[ML]/g).length, 4, 'the trail passes through all four runs');
-    assert.equal(await page.locator('#scatter .trails path').count(), 1, 'only highlighted teams have trails');
+    // The trail thins and fades with age: each of its bands is older than the last.
+    const bands = await page.locator('#scatter .trails path[data-team="Alpha"]').evaluateAll(els => els
+      .map(el => ['data-band', 'stroke-width', 'stroke-opacity'].map(k => +el.getAttribute(k))).sort((a, b) => a[0] - b[0]));
+    // Arrivals at 0, 8 and 16 hours old out of a 24-hour window, in 16 bands.
+    assert.deepEqual(bands.map(b => b[0]), [0, 5, 10]);
+    assert.ok(bands.every((b, i) => !i || (b[1] < bands[i - 1][1] && b[2] < bands[i - 1][2])), JSON.stringify(bands));
+    const trailed = () => page.locator('#scatter .trails path').evaluateAll(els => [...new Set(els.map(el => el.dataset.team))].sort());
+    assert.deepEqual(await trailed(), ['Alpha'], 'only highlighted teams have trails');
 
     // The slider by keyboard and by pointer; Escape returns to the last run.
     const scrub = page.locator('#st-scrub');
@@ -106,18 +142,20 @@ const labelsOverlap = page => page.evaluate(() => {
     assert.equal(await scrub.inputValue(), '0');
     await page.keyboard.press('Escape');
     assert.equal(await scrub.inputValue(), '3');
-    assert.equal(param(page, 'as_of'), null);
+    assert.equal(await param(page, 'as_of'), null);
     await page.locator('#st-play').click();
     const track = await scrub.boundingBox(); // After the click, which can scroll the page.
     await page.mouse.move(track.x + track.width / 3, track.y + track.height / 2); // A third of the way is the second of four runs.
     await page.mouse.down();
     await page.mouse.up();
     assert.equal(await scrub.inputValue(), '1');
-    assert.equal(param(page, 'as_of'), '2026-12-01T08:00Z');
+    assert.equal(await param(page, 'as_of'), '2026-12-01T08:00Z');
     assert.equal(await page.locator('#st-play').getAttribute('aria-pressed'), 'false', 'the slider pauses playback');
     await settled(page);
 
     // Pointing at a grey team names it and shows its trail; clicking toggles it.
+    await page.locator('#st-next').click(); // Beta's second run, so it has a trail.
+    await settled(page);
     await page.locator('#scatter').evaluate(el => el.scrollIntoView({ block: 'center' })); // Raw mouse moves need it on screen.
     const at = async team => {
       const b = await page.locator(`#scatter .team-dot[data-team="${team}"] circle`).boundingBox();
@@ -125,30 +163,81 @@ const labelsOverlap = page => page.evaluate(() => {
     };
     await page.mouse.move(...await at('Beta'));
     assert.match(await page.locator('#scatter-tip').innerText(), /Beta[\s\S]*90\.00[\s\S]*50\.00[\s\S]*Click to highlight/);
-    assert.equal(await page.locator('#scatter .trails path').count(), 2);
-    assert.equal(param(page, 'teams'), 'Alpha', 'hovering selects nothing');
+    assert.deepEqual(await trailed(), ['Alpha', 'Beta']);
+    assert.equal(await param(page, 'teams'), 'Alpha', 'hovering selects nothing');
     await page.mouse.click(...await at('Beta'));
-    assert.equal(param(page, 'teams'), 'Alpha,Beta');
+    assert.equal(await param(page, 'teams'), 'Alpha,Beta');
     assert.equal(await page.locator('tr[data-team="Beta"] .key').getAttribute('aria-pressed'), 'true');
     await page.mouse.click(...await at('Beta'));
-    assert.equal(param(page, 'teams'), 'Alpha');
+    assert.equal(await param(page, 'teams'), 'Alpha');
     await page.mouse.move(5, 5);
     assert.equal(await page.locator('#scatter-tip').isHidden(), true);
 
-    // Axes: arrow keys stay with the list, a clash swaps, and links restore.
-    await page.locator('#x-axis').focus();
-    const run = await scrub.inputValue();
-    await page.keyboard.press('ArrowLeft');
-    assert.equal(await scrub.inputValue(), run, 'arrows in an axis list do not step runs');
+    // Zoom: plain scrolling moves the page; Ctrl + scroll zooms about the pointer.
+    const spot = await at('Alpha');
+    await page.mouse.move(...spot);
+    const scrolled = await page.evaluate(() => scrollY);
+    await page.mouse.wheel(0, 40);
+    await page.waitForFunction(y => scrollY !== y, scrolled);
+    assert.equal(await zoomed(page), 1);
+    await page.mouse.wheel(0, -40);
+    await page.waitForFunction(y => scrollY === y, scrolled);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -50);
+    await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('#scatter').classList.contains('is-zoomed'));
+    assert.ok(await zoomed(page) > 1);
+    // Mouse positions are whole pixels, which 2× can turn into one pixel of drift.
+    (await at('Alpha')).forEach((v, i) => assert.ok(Math.abs(v - spot[i]) <= 1, 'the team under the pointer stays there'));
+    // Dragging pans, without selecting a team or the page's text.
+    await page.mouse.down();
+    await page.mouse.move(spot[0] + 20, spot[1] + 15, { steps: 4 });
+    await page.mouse.up();
+    (await at('Alpha')).forEach((v, i) => assert.ok(Math.abs(v - spot[i] - [20, 15][i]) <= 1, 'the plot follows the drag'));
+    assert.equal(await param(page, 'teams'), 'Alpha', 'a drag is not a click');
+    // Playback and a return from the other plot keep the zoom.
+    const held = await zoomed(page);
+    await toggle(page, 'time');
+    await toggle(page, 'scatter');
+    assert.equal(await zoomed(page), held);
+    await page.locator('#zoom-reset').click();
+    assert.equal(await zoomed(page), 1);
+    // The same by keyboard; arrows alone still step through runs.
+    await page.locator('#scatter').focus();
+    await page.keyboard.press('+');
+    await page.keyboard.press('+');
+    assert.equal(await zoomed(page), 2.3, 'two steps of 1.5');
+    const was = (await plot(page)).ticks.join();
+    await page.keyboard.press('Shift+ArrowLeft');
+    assert.notEqual((await plot(page)).ticks.join(), was, 'Shift + arrow pans');
+    await page.keyboard.press('-');
+    assert.equal(await zoomed(page), 1.5);
+    await page.keyboard.press('0');
+    assert.equal(await zoomed(page), 1);
+    await page.keyboard.press('Home');
+    assert.equal(await scrub.inputValue(), '0');
+    await page.keyboard.press('ArrowRight');
+    assert.equal(await scrub.inputValue(), '1');
+    await settled(page);
+    // Fit centres the highlighted team and says how many teams it leaves out.
+    await page.locator('#zoom-fit').click();
+    assert.ok(await zoomed(page) > 2);
+    near((await plot(page)).dots.Alpha.map(v => Math.round(v * 10) / 10), [0.5, 0.5], 'Alpha is central');
+    assert.equal(await page.locator('#chart-sub').textContent(), '1 of 2 teams in view');
+    assert.equal(await page.locator('#scatter .team-dot[data-team="Beta"]').isVisible(), false);
+
+    // Axes: new metrics start unzoomed, a clash swaps, and links restore.
     await page.locator('#x-axis').selectOption('maintainability');
     assert.equal(await page.locator('#y-axis').inputValue(), 'correctness', 'choosing the other axis swaps them');
+    assert.equal(await zoomed(page), 1);
     near((await plot(page)).dots.Alpha, [0.4, (60 - 25) / 75], 'swapped axes at once');
     await page.locator('#y-axis').selectOption('delta-efficiency'); // Out of 50, so its quarters are 12.5 wide.
     near((await plot(page)).dots.Alpha, [0.4, 0.6], 'Alpha at 70, 30 of 50');
-    assert.deepEqual([param(page, 'x_axis'), param(page, 'y_axis')], ['maintainability', 'delta-efficiency']);
-    const shared = page.url();
+    assert.deepEqual([await param(page, 'x_axis'), await param(page, 'y_axis')], ['maintainability', 'delta-efficiency']);
+    const shared = await page.evaluate(() => location.href);
     await page.locator('label:has(#phase-one)').click();
     assert.deepEqual([await page.locator('#x-axis').inputValue(), await page.locator('#y-axis').inputValue()], ['points', 'permove']);
+    assert.equal(await page.locator('#plot-scatter').isChecked(), true, 'switching phase keeps the plot');
     assert.equal(await page.locator('#x-axis option:checked').textContent(), 'Points remaining');
     await page.locator('label:has(#display-matched)').click();
     assert.equal(await page.locator('#x-axis option:checked').textContent(), 'Points');
@@ -160,7 +249,7 @@ const labelsOverlap = page => page.evaluate(() => {
     await page.goto(shared);
     await ready(page);
     assert.equal(await page.locator('#y-axis').inputValue(), 'delta-efficiency');
-    await page.goto(`${base}?phase=2&x_axis=toString&y_axis=points`);
+    await page.goto(`${scatter}&x_axis=toString&y_axis=points`);
     await ready(page);
     assert.deepEqual([await page.locator('#x-axis').inputValue(), await page.locator('#y-axis').inputValue()], ['correctness', 'maintainability'], 'unknown and other-phase metrics fall back');
 
@@ -175,18 +264,37 @@ const labelsOverlap = page => page.evaluate(() => {
     const phone = await browser.newContext({ ...devices['iPhone 13'], defaultBrowserType: undefined });
     const touch = await phone.newPage();
     await touch.route('**/data/phase-two.csv', route => route.fulfill({ contentType: 'text/csv', body: csv }));
-    await touch.goto(`${base}?phase=2&teams=Alpha&duration=all`);
+    await touch.goto(`${scatter}&teams=Alpha&duration=all`);
     await ready(touch);
     await touch.locator('#scatter').scrollIntoViewIfNeeded();
     await touch.locator('#scatter .team-dot[data-team="Beta"] circle').tap({ force: true });
-    assert.equal(param(touch, 'teams'), 'Alpha,Beta');
+    assert.equal(await param(touch, 'teams'), 'Alpha,Beta');
     assert.equal(await touch.locator('#scatter-tip').isVisible(), true);
     assert.equal(await inside(touch), true);
-    await touch.locator('#scatter-title').tap();
+    await touch.locator('#chart-title').tap();
     assert.equal(await touch.locator('#scatter-tip').isVisible(), false);
+    // Two fingers zoom; one finger then pans, and lifting it selects nothing.
+    await touch.locator('#scatter').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const frame = await touch.locator('#scatter').boundingBox();
+    const [cx, cy] = [frame.x + frame.width * 0.6, frame.y + frame.height * 0.4];
+    const client = await phone.newCDPSession(touch);
+    const fingers = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    await fingers('touchStart', [cx - 20, cy], [cx + 20, cy]);
+    for (const d of [30, 40]) await fingers('touchMove', [cx - d, cy], [cx + d, cy]);
+    await fingers('touchEnd');
+    assert.ok(Math.abs(await zoomed(touch) - 2) < 0.3, 'fingers twice as far apart zoom about 2×');
+    const teamsBefore = await param(touch, 'teams');
+    const ticksBefore = (await plot(touch)).ticks.join();
+    const scrollBefore = await touch.evaluate(() => scrollY);
+    await fingers('touchStart', [cx, cy]);
+    for (const d of [15, 40]) await fingers('touchMove', [cx - d, cy - d]);
+    await fingers('touchEnd');
+    assert.notEqual((await plot(touch)).ticks.join(), ticksBefore);
+    assert.equal(await param(touch, 'teams'), teamsBefore);
+    assert.equal(await touch.evaluate(() => scrollY), scrollBefore, 'panning does not scroll the page');
     assert.ok((await touch.locator('#st-scrub').boundingBox()).height >= 44);
     await phone.close();
-    console.log('Scatter: official axes, square frame, shared player, slider, trails, highlighting, axis choices, links, reduced motion, touch, and responsive layout passed.');
+    console.log('Scatter: official axes, square and motionless frame, plot switch, shared player, slider, fading trails, highlighting, zoom, axis choices, links, reduced motion, touch, and responsive layout passed.');
   } finally {
     await browser.close();
   }

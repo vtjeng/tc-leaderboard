@@ -114,7 +114,8 @@ h1 {
   text-wrap: balance;
 }
 .dek { color: var(--ink-2); }
-.updated { color: var(--muted); font: 400 var(--step--1) var(--font-data); }
+.updated { color: var(--muted); font: 400 var(--step--1)/1.5 var(--font-data); }
+@media (max-width: 31.99rem) { .updated { min-height: 3em; } } /* the two lines it takes once loaded */
 
 /* Global controls stay within reach while the standings scroll. */
 .topbar {
@@ -187,7 +188,7 @@ h1 {
 /* Dimmed until the data loads, or if it fails to. */
 body.loading .opts, body.loading .range-row, body.load-failed .opts, body.load-failed .range-row { opacity: 0.55; pointer-events: none; }
 body.loading .controls { cursor: progress; }
-.seg-range { margin-left: auto; }
+.card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .y-actions { display: flex; gap: 0.35rem; }
 .y-actions button, .st-nav button {
   padding: 0.45rem 0.65rem;
@@ -226,7 +227,7 @@ body.loading .controls { cursor: progress; }
 .select-wrap .range-btn {
   appearance: none;
   text-align: left;
-  min-width: 9.5rem;
+  min-width: 8.4rem;
   padding: 0.45rem 2.2rem 0.45rem 0.75rem;
   border: 1px solid var(--hairline);
   border-radius: 7px;
@@ -283,7 +284,10 @@ body.loading .controls { cursor: progress; }
   min-width: 0;
 }
 @media (min-width: 40rem) { .card { padding-inline: 1.4rem; } }
-.card-head { display: grid; gap: 0.15rem; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.card-title { display: grid; gap: 0.15rem; flex: 1 1 16rem; min-width: 0; }
+/* One line in either plot, so long metric names cannot move what follows. */
+.card-title h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: balance; }
 .sub { color: var(--ink-2); font-size: var(--step--1); }
 
@@ -292,11 +296,17 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
   margin: 0;
   padding: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.4rem;
+  gap: 0.4rem;
   align-items: center;
   font-size: var(--step--1);
+  /* One row that scrolls, so highlighting a team never moves the plot. The
+     edges fade where more teams continue. */
+  height: 2.5rem;
+  overflow: auto hidden;
+  scrollbar-width: thin;
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fade-start, 0px), #000 calc(100% - var(--fade-end, 0px)), transparent);
 }
+.legend > li { flex: none; }
 .chip {
   display: inline-flex;
   align-items: center;
@@ -310,6 +320,7 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
   cursor: pointer;
 }
 .chip:hover { background: var(--wash); }
+.legend .chip:focus-visible { outline-offset: -2px; } /* (the strip clips outside it) */
 .chip:focus-visible, .key:focus-visible, svg:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -318,6 +329,10 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .legend .others { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--ink-2); padding-inline: 0.4rem; }
 .linekey { display: inline-block; width: 14px; height: 2px; border-radius: 1px; background: var(--swatch, var(--c)); flex: none; }
 
+/* Keep this height in step with plotHeight(), to hold the plot's place while
+   the data loads. */
+.plot-frame { container-type: inline-size; min-width: 0; }
+#plots { min-height: max(min(100cqw, 320px), min(46cqw, 440px)); }
 .chart { position: relative; min-width: 0; }
 .chart svg { display: block; width: 100%; touch-action: pan-y; }
 .chart svg text { font: 400 11px var(--font-data); fill: var(--muted); font-variant-numeric: tabular-nums; }
@@ -346,7 +361,7 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .tip .act { margin-top: 0.3rem; color: var(--ink); font-weight: 600; font-size: var(--step--2); }
 .chart svg :is(.hover, .hot) { pointer-events: none; }
 .hint { color: var(--muted); font-size: var(--step--2); margin: 0; padding-left: 1.1rem; display: grid; gap: 0.15rem; }
-.mini svg { display: block; width: 100%; }
+.mini svg { display: block; width: 100%; height: 64px; }
 .mini svg text { font: 400 10px var(--font-data); fill: var(--muted); }
 .mini .overlay { cursor: crosshair; }
 .mini .selection { fill: var(--ink); fill-opacity: 0.06; stroke: var(--ink-2); stroke-opacity: 0.8; cursor: grab; }
@@ -360,7 +375,10 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .standings { display: grid; gap: 0.6rem; min-width: 0; }
 .standings:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 .st-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
-.st-head h2 { min-width: 0; flex: 1 1 auto; }
+/* A fixed basis, and the date on its own line on phones: dates differ in
+   length, and must not move the player from run to run. */
+.st-head h2 { min-width: 0; flex: 1 1 24rem; }
+@media (max-width: 41.99rem) { #st-time { display: block; } }
 .st-nav { display: flex; gap: 0.35rem; flex-shrink: 0; margin-left: auto; }
 .st-nav button { width: 44px; height: 44px; padding: 0; font-size: var(--step-1); }
 #st-play { display: grid; place-items: center; }
@@ -374,13 +392,16 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .scrubber:disabled { opacity: 0.55; cursor: default; }
 .scrubber:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 4px; }
 
-/* The scatter shares the standings' player. Its controls sit beside the
-   square plot where there is room, and above it otherwise. */
-.scatter-card { gap: 0.75rem 1.5rem; }
-.scatter-card .hint { align-content: start; }
-.scatter-side { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
-.scatter-side h3 { margin: 0; font-size: var(--step-0); font-weight: 600; line-height: 1.3; text-wrap: balance; }
-.axis-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+/* The two plots share one card. Controls and hints that belong to one plot are
+   stacked on the other's, and the hidden ones keep their space, so switching
+   moves nothing. */
+.plot-stack { display: grid; min-width: 0; }
+.plot-stack > * { grid-area: 1 / 1; align-self: start; min-width: 0; }
+.plot-stack > [inert] { visibility: hidden; }
+.axis-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 15rem)); gap: 0.75rem; }
+.axis-pickers .select-wrap { max-width: 15rem; }
+/* Phones: the metric buttons stacked under these wrap to about two pickers' height. */
+@media (max-width: 29.99rem) { .axis-pickers { grid-template-columns: minmax(0, 1fr); } }
 .axis-pickers select {
   appearance: none; width: 100%; min-height: 36px; padding: 0.45rem 2rem 0.45rem 0.75rem;
   border: 1px solid var(--hairline); border-radius: 7px; background: var(--surface); color: var(--ink);
@@ -388,14 +409,9 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 }
 .axis-pickers select:disabled { opacity: 0.55; cursor: default; }
 .axis-pickers select:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.scatter { width: 100%; max-width: 30rem; margin-inline: auto; }
-@media (min-width: 56rem) {
-  .scatter-card { grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: auto 1fr; }
-  .scatter { grid-column: 2; grid-row: 1 / 3; }
-  .axis-pickers { grid-template-columns: minmax(0, 1fr); }
-}
+.scatter svg.is-zoomed { cursor: grab; touch-action: none; }
+.scatter svg.is-zoomed:active { cursor: grabbing; }
 .scatter .axis-title { fill: var(--ink-2); }
-.scatter .team-dot { cursor: pointer; }
 .scatter .team-dot text {
   font: 400 12px var(--font-body); fill: var(--muted);
   paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round;
@@ -428,7 +444,10 @@ th[aria-sort="ascending"] .sort .col-label::after { content: "\2009\25B4"; }
 .phase-two-table :is(th, td) { padding-inline: var(--cell-pad); }
 /* Include cell padding so “new” fits without widening the delta column. */
 .phase-two-table :is(th, td).rank-delta { width: calc(3ch + 2 * var(--cell-pad)); min-width: calc(3ch + 2 * var(--cell-pad)); }
-.phase-two-table td.rank { width: auto; }
+/* Two digits, so the columns hold still when no rank needs the second. */
+.phase-two-table td.rank { width: auto; min-width: calc(2ch + 2 * var(--cell-pad)); }
+/* Fits “Current”, the longest status, whether or not a run has one. */
+.phase-two-table .status { min-width: 3rem; }
 .score-part { background: color-mix(in srgb, var(--ink) 3%, transparent); }
 thead th.score-formula { text-align: center; }
 /* Keep the component names legible at tablet width. */
@@ -572,36 +591,23 @@ footer b { color: var(--ink); font-weight: 600; }
       // Choose the initial disclosure before paint; resizing preserves the reader's choice.
       document.getElementById('leaderboard-about').open = matchMedia('(min-width: 40rem)').matches;
     </script>
-    <p class="sub" id="phase-note" role="status"></p>
+    <p class="sub" id="phase-note" role="status" hidden></p>
     <p class="updated">Latest scoring run: <time id="latest-run">loading&hellip;</time></p>
   </header>
 
   <section class="card" aria-labelledby="chart-title">
-    <div class="controls">
-      <div class="seg" role="radiogroup" aria-labelledby="l-metric">
-        <span class="seg-label" id="l-metric">Metric</span>
-        <div class="metric-options-frame">
-        <div class="opts phase-options" id="metric-options" aria-hidden="true" inert>
-          <label><input type="radio" disabled name="metric" id="metric-points" value="points"><span>Points</span></label>
-          <label><input type="radio" disabled name="metric" id="metric-prng" value="prng"><span>PRNG</span></label>
-          <label><input type="radio" disabled name="metric" id="metric-sessions" value="sessions"><span>Sessions</span></label>
-          <label><input type="radio" disabled name="metric" id="metric-anim" value="anim"><span>Anim</span></label>
-          <label><input type="radio" disabled name="metric" id="metric-startup" value="startup"><span>Startup</span></label>
-          <label><input type="radio" disabled name="metric" id="metric-permove" value="permove"><span>Per move</span></label>
-        </div>
-        <div class="opts phase-options" id="phase-two-metric-options"></div>
-        </div>
+    <div class="card-head">
+      <div class="card-title">
+        <h2 id="chart-title">Composite</h2>
+        <p class="sub" id="chart-sub">Loading scoring runs&hellip;</p>
       </div>
-      <div class="seg" role="group" aria-labelledby="l-y-axis">
-        <span class="seg-label" id="l-y-axis">Y-axis <span id="y-status" role="status">· automatic</span></span>
-        <p id="y-hint" class="sr-only">Fit the highlighted teams in the current window, then hold that scale as you move through time. Fit again to update it. Reset Y-axis, or changing the metric or pool, restores automatic scaling.</p>
-        <div class="y-actions">
-          <button type="button" id="fit-highlighted" aria-describedby="y-hint" data-tooltip-title="Fit highlighted" disabled>Fit highlighted</button>
-          <button type="button" id="reset-y" data-tooltip-title="Reset Y-axis" data-tooltip="Restore automatic scaling for the current metric and pool." disabled>Reset Y-axis</button>
-        </div>
+      <div class="card-tools">
+      <div class="opts" role="radiogroup" aria-label="Plot">
+        <label><input type="radio" disabled name="plot" id="plot-time" value="time"><span>Over time</span></label>
+        <label><input type="radio" disabled name="plot" id="plot-scatter" value="scatter"><span>Two metrics</span></label>
       </div>
       <div class="seg seg-range">
-        <label class="seg-label" for="range">Range</label>
+        <label class="sr-only" for="range">Range</label>
         <div class="range-row">
           <span class="select-wrap">
             <button type="button" class="range-btn" id="range" data-tooltip-title="Date range" data-tooltip="A window ending at the latest run follows new data. Drag it back, or set a fixed end in this menu, to hold it in place." aria-haspopup="true" aria-expanded="false" aria-controls="range-pop" aria-describedby="range-end" disabled>Last 30 days</button>
@@ -627,24 +633,75 @@ footer b { color: var(--ink); font-weight: 600; }
           </span>
         </div>
       </div>
+      </div>
     </div>
-    <div class="card-head">
-      <h2 id="chart-title">Composite</h2>
-      <p class="sub" id="chart-sub">Loading scoring runs&hellip;</p>
+    <div class="controls">
+      <div class="plot-stack">
+      <div class="seg" role="radiogroup" aria-labelledby="l-metric" data-plot="time">
+        <span class="seg-label" id="l-metric">Y-axis</span>
+        <div class="metric-options-frame">
+        <div class="opts phase-options" id="metric-options" aria-hidden="true" inert>
+          <label><input type="radio" disabled name="metric" id="metric-points" value="points"><span>Points</span></label>
+          <label><input type="radio" disabled name="metric" id="metric-prng" value="prng"><span>PRNG</span></label>
+          <label><input type="radio" disabled name="metric" id="metric-sessions" value="sessions"><span>Sessions</span></label>
+          <label><input type="radio" disabled name="metric" id="metric-anim" value="anim"><span>Anim</span></label>
+          <label><input type="radio" disabled name="metric" id="metric-startup" value="startup"><span>Startup</span></label>
+          <label><input type="radio" disabled name="metric" id="metric-permove" value="permove"><span>Per move</span></label>
+        </div>
+        <div class="opts phase-options" id="phase-two-metric-options"></div>
+        </div>
+      </div>
+      <div class="axis-pickers" data-plot="scatter" inert>
+        <div class="seg"><label class="seg-label" for="y-axis">Y-axis</label><span class="select-wrap"><select id="y-axis" disabled></select></span></div>
+        <div class="seg"><label class="seg-label" for="x-axis">X-axis</label><span class="select-wrap"><select id="x-axis" disabled></select></span></div>
+      </div>
+      </div>
+      <div class="plot-stack">
+      <div class="seg" role="group" aria-labelledby="l-y-axis" data-plot="time">
+        <span class="seg-label" id="l-y-axis">Y scale <span id="y-status" role="status">· automatic</span></span>
+        <p id="y-hint" class="sr-only">Fit the highlighted teams in the current window, then hold that scale as you move through time. Fit again to update it. Reset Y-axis, or changing the metric or pool, restores automatic scaling.</p>
+        <div class="y-actions">
+          <button type="button" id="fit-highlighted" aria-describedby="y-hint" data-tooltip-title="Fit highlighted" disabled>Fit highlighted</button>
+          <button type="button" id="reset-y" data-tooltip-title="Reset Y-axis" data-tooltip="Restore automatic scaling for the current metric and pool." disabled aria-label="Reset Y-axis">Reset</button>
+        </div>
+      </div>
+      <div class="seg" role="group" aria-labelledby="l-zoom" data-plot="scatter" inert>
+        <span class="seg-label" id="l-zoom">Zoom <span id="zoom-status" role="status">· 1×</span></span>
+        <div class="y-actions" id="zoom-actions">
+          <button type="button" id="zoom-fit" aria-label="Fit highlighted teams" data-tooltip="Zoom to the highlighted teams in this run." disabled>Fit highlighted</button>
+          <button type="button" id="zoom-reset" data-tooltip="Show every team (0)" disabled>Reset</button>
+          <button type="button" id="zoom-out" aria-label="Zoom out" data-tooltip="Zoom out (−)" disabled>−</button>
+          <button type="button" id="zoom-in" aria-label="Zoom in" data-tooltip="Zoom in (+)" disabled>+</button>
+        </div>
+      </div>
+      </div>
     </div>
     <ul class="legend" id="legend"></ul>
+    <div class="plot-frame"><div id="plots">
     <div class="chart" id="chart">
       <svg id="svg" tabindex="0" role="img" aria-labelledby="chart-title chart-desc"><desc id="chart-desc"></desc></svg>
       <div class="tip" id="tip" hidden></div>
     </div>
+    <div class="chart scatter" id="scatter-wrap" hidden>
+      <svg id="scatter" tabindex="0" role="img" aria-labelledby="chart-title scatter-desc"><desc id="scatter-desc"></desc></svg>
+      <div class="tip" id="scatter-tip" hidden></div>
+    </div>
+    </div></div>
     <div class="mini" id="mini-wrap">
       <svg id="mini" role="img" aria-label="Overview of the full history. Drag the window to move it, drag its edges to resize it, or drag elsewhere to draw a new one."></svg>
     </div>
-    <ul class="hint">
+    <div class="plot-stack">
+    <ul class="hint" data-plot="time">
       <li>Hover for values; click or tap for standings. With the chart focused, ←/→ steps through runs; Esc returns to the window’s last run.</li>
       <li>Click a grey line or table row to highlight a team; use its row or &times; to remove it.</li>
       <li>Drag the overview window to move it, its edges to resize, or empty space to select a new range.</li>
     </ul>
+    <ul class="hint" data-plot="scatter" inert>
+      <li>Point at a team for its scores; click or tap to highlight it or remove it. Trails thin and fade with age, back to the start of the window.</li>
+      <li>Zoom with the buttons, a pinch, or Ctrl/⌘ + scroll, then drag to pan. With the plot focused: +, −, 0, and Shift + arrows; ←/→ steps through runs.</li>
+      <li>Drag the overview window to change how far back trails reach. The overview charts the Y-axis metric.</li>
+    </ul>
+    </div>
   </section>
 
   <section class="standings" id="standings" tabindex="0" aria-labelledby="st-title" aria-describedby="st-sub">
@@ -664,28 +721,7 @@ footer b { color: var(--ink); font-weight: 600; }
       </div>
     </div>
     <input type="range" class="scrubber" id="st-scrub" min="0" max="0" step="1" value="0" aria-label="Scoring run" disabled>
-    <div class="card scatter-card" role="group" aria-labelledby="scatter-title">
-      <div class="scatter-side">
-        <div>
-          <h3 id="scatter-title">Correctness and maintainability</h3>
-          <p class="sub" id="scatter-sub"></p>
-        </div>
-        <div class="axis-pickers">
-          <div class="seg"><label class="seg-label" for="x-axis">X-axis</label><span class="select-wrap"><select id="x-axis" disabled></select></span></div>
-          <div class="seg"><label class="seg-label" for="y-axis">Y-axis</label><span class="select-wrap"><select id="y-axis" disabled></select></span></div>
-        </div>
-      </div>
-      <div class="chart scatter" id="scatter-wrap">
-        <svg id="scatter" role="img" aria-labelledby="scatter-title scatter-desc"><desc id="scatter-desc"></desc></svg>
-        <div class="tip" id="scatter-tip" hidden></div>
-      </div>
-      <ul class="hint">
-        <li>Play or drag the slider above to move the plot and table together.</li>
-        <li>Trails follow highlighted teams from the start of the chart window.</li>
-        <li>Click or tap a team to highlight it or remove it.</li>
-      </ul>
-    </div>
-    <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in both charts. Δ compares ranks with the preceding run. Changed scores briefly tint <span class="improvement">green</span> for improvement or <span class="regression">red</span> for regression.</p>
+    <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in the chart. Δ compares ranks with the preceding run. Changed scores briefly tint <span class="improvement">green</span> for improvement or <span class="regression">red</span> for regression.</p>
     <div class="table-scroll">
       <table id="table">
         <thead id="thead"></thead>
@@ -921,7 +957,6 @@ footer b { color: var(--ink); font-weight: 600; }
 
   const $ = (id) => document.getElementById(id);
   const byTime = d3.bisector((s) => +s.t);
-  const chartEl = $('chart');
   const svg = d3.select('#svg');
   const tip = $('tip');
   const miniEl = $('mini-wrap');
@@ -943,9 +978,10 @@ footer b { color: var(--ink); font-weight: 600; }
   // The pinned run need not be inside it.
   // sort is the standings table's own order, independent of the chart metric:
   // key is 'team', 'speed', 'playable' or '<group>-<pool>' (e.g. 'prng-held').
+  // plot is 'time' (one metric over time) or 'scatter' (one metric against another).
   // xAxis and yAxis are the scatter's metrics. Phase two's match the official
   // leaderboard's plot; phase one's has none, so it sets accuracy against speed.
-  const PHASE_ONE_DEFAULTS = { duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
+  const PHASE_ONE_DEFAULTS = { plot: 'time', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
   const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
   let DEFAULTS = PHASE_TWO_DEFAULTS;
   const phaseViews = new Map();
@@ -988,6 +1024,7 @@ footer b { color: var(--ink); font-weight: 600; }
         && saved.window[1] >= first && saved.window[0] <= last) {
       setDraggedWindow(...saved.window); // snapped, and live if it reached the latest run
     }
+    if (saved.plot === 'time' || saved.plot === 'scatter') state.plot = saved.plot;
     if (isPhaseMetric(saved.metric)) state.metric = saved.metric;
     if (isPhaseMetric(saved.xAxis)) setAxis('xAxis', saved.xAxis);
     if (isPhaseMetric(saved.yAxis)) setAxis('yAxis', saved.yAxis);
@@ -1076,7 +1113,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // keeping their own saved view until then.
   let lastForm = null;
   const savedForm = () => JSON.stringify({
-    v: STORE_VERSION, phase: state.phase, duration: state.duration, end: state.end, metric: state.metric, xAxis: state.xAxis, yAxis: state.yAxis, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
+    v: STORE_VERSION, phase: state.phase, plot: state.plot, duration: state.duration, end: state.end, metric: state.metric, xAxis: state.xAxis, yAxis: state.yAxis, pool: state.pool, display: state.display, sort: state.sort, highlight: [...state.highlight], yRange: state.yRange,
   });
   function save() {
     const form = savedForm();
@@ -1098,6 +1135,7 @@ footer b { color: var(--ink); font-weight: 600; }
   //   utc_end=2026-10-14T19:43Z    where the window ends (absent: live, at the
   //                                latest run)
   //   teams=vtjeng,davidbau        highlighted team names (teams= is none)
+  //   plot=scatter                the two-metric plot (absent: over time)
   //   x_axis=correctness  y_axis=composite   the scatter's metrics
   //   metric=prng  pool=holdout  sort=anim-holdout  dir=asc
   // Times are UTC to the minute; one without a zone is read as UTC. Other
@@ -1108,7 +1146,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // add to a shared link (utm_source, fbclid, from=...); those are kept as
   // they are. A value of ours that makes no sense falls back to its default.
   // Opening a link does not overwrite the saved view; the next change does.
-  const URL_KEYS = ['phase', 'as_of', 'duration', 'utc_end', 'teams', 'metric', 'x_axis', 'y_axis', 'pool', 'sort', 'dir', 'y_range', 'display'];
+  const URL_KEYS = ['phase', 'plot', 'as_of', 'duration', 'utc_end', 'teams', 'metric', 'x_axis', 'y_axis', 'pool', 'sort', 'dir', 'y_range', 'display'];
   // Rounded up: a run at 13:45:39 is written 13:46, at or after it.
   const isoMinute = (ms) => new Date(ceilMinute(ms)).toISOString().slice(0, 16) + 'Z';
   // Date.parse reads a date-time without a zone as local time, but links are
@@ -1152,7 +1190,7 @@ footer b { color: var(--ink); font-weight: 600; }
     // The CSV's own pool names (pub, held) are accepted too, as in sort.
     const pool = word('pool');
     const display = word('display');
-    const linked = { metric: word('metric'), xAxis: word('x_axis'), yAxis: word('y_axis'), pool: poolFromUrl(pool), display: display === 'matched' || display === 'remaining' ? display : DEFAULTS.display, asOf: parseUtc(params.get('as_of')) };
+    const linked = { plot: word('plot'), metric: word('metric'), xAxis: word('x_axis'), yAxis: word('y_axis'), pool: poolFromUrl(pool), display: display === 'matched' || display === 'remaining' ? display : DEFAULTS.display, asOf: parseUtc(params.get('as_of')) };
     if (params.has('duration')) linked.duration = parseDuration(word('duration'));
     if (params.has('utc_end')) linked.end = parseUtc(params.get('utc_end'));
     if (params.has('y_range')) linked.yRange = params.get('y_range').split(',').map((v) => v.trim() ? Number(v) : NaN);
@@ -1211,6 +1249,7 @@ footer b { color: var(--ink); font-weight: 600; }
     if (state.duration !== DEFAULTS.duration) put('duration', formatDuration(state.duration));
     if (state.end != null) put('utc_end', isoMinute(state.end));
     if (state.metric !== DEFAULTS.metric) put('metric', state.metric);
+    if (state.plot !== DEFAULTS.plot) put('plot', state.plot);
     if (state.xAxis !== DEFAULTS.xAxis) put('x_axis', state.xAxis);
     if (state.yAxis !== DEFAULTS.yAxis) put('y_axis', state.yAxis);
     if (state.pool !== DEFAULTS.pool) put('pool', POOL_URL[state.pool]);
@@ -1356,9 +1395,16 @@ footer b { color: var(--ink); font-weight: 600; }
     view = { metric, maximum, i0, visible, series, present, t0: visible[0].t, t1 };
   }
 
+  // Each plot's own controls and hints; the stylesheet keeps their space.
+  function showPlotControls() {
+    document.querySelectorAll('[data-plot]').forEach(el => { el.inert = el.dataset.plot !== state.plot; });
+    $('chart').hidden = state.plot !== 'time';
+    $('scatter-wrap').hidden = state.plot !== 'scatter';
+  }
   const AXIS_PICKERS = [['x-axis', 'xAxis'], ['y-axis', 'yAxis']];
   function renderFilters() {
-    for (const name of ['phase', 'metric', 'pool', 'display']) {
+    showPlotControls();
+    for (const name of ['phase', 'plot', 'metric', 'pool', 'display']) {
       document.querySelectorAll(`input[name="${name}"]`).forEach((el) => { el.checked = el.value === state[name]; });
     }
     for (const [id, axis] of AXIS_PICKERS) {
@@ -1396,6 +1442,8 @@ footer b { color: var(--ink); font-weight: 600; }
 
   function renderLegend() {
     const ul = $('legend');
+    const scrolled = ul.scrollLeft;
+    const added = state.highlight.size > ul.querySelectorAll('.chip').length && ul.childElementCount > 0;
     ul.replaceChildren();
     for (const team of state.highlight) {
       const li = document.createElement('li');
@@ -1424,6 +1472,14 @@ footer b { color: var(--ink); font-weight: 600; }
     key.style.setProperty('--c', 'var(--context)');
     others.append(key, document.createTextNode('Other teams'));
     ul.append(others);
+    ul.scrollLeft = added ? ul.scrollWidth : scrolled; // show a team just added
+    fadeLegend();
+  }
+  function fadeLegend() {
+    const ul = $('legend');
+    const rest = ul.scrollWidth - ul.clientWidth - ul.scrollLeft;
+    ul.style.setProperty('--fade-start', `${Math.min(24, ul.scrollLeft)}px`);
+    ul.style.setProperty('--fade-end', `${Math.max(0, Math.min(24, rest))}px`);
   }
 
   // d3's default time format mixes "Mon 31" with "September", and the mixed
@@ -1478,6 +1534,24 @@ footer b { color: var(--ink); font-weight: 600; }
     commit();
   }
 
+  // Both plots are this tall, so switching between them moves nothing. Phones
+  // get a taller frame than the width alone suggests, for the square plot.
+  const plotWidth = () => Math.max(200, $('plots').clientWidth);
+  const plotHeight = (W) => Math.round(Math.max(Math.min(W, 320), Math.min(440, W * 0.46)));
+  // The standings may show a run outside the window; say so, as there is no
+  // marker to draw.
+  // (With nothing pinned they show the latest run, after a frozen window.)
+  // Mid-drag the window is only a preview, so it says nothing yet.
+  function outsideNote() {
+    const shownT = +snapshots[pinnedIndex() ?? snapshots.length - 1].t;
+    return !drag && (shownT < +view.t0 || shownT > +view.t1) ? ` · standings at ${fmtTime.format(shownT)}, outside this window` : '';
+  }
+  function renderPlot() {
+    if (state.plot === 'scatter') return renderScatter();
+    scatter = null; // (its dots do not glide from an old run when it returns)
+    renderChart();
+  }
+
   function renderChart() {
     const m = view.metric;
     const canFit = highlightedExtent() != null;
@@ -1489,18 +1563,13 @@ footer b { color: var(--ink); font-weight: 600; }
     const yStatus = state.yRange ? '· fixed' : '· automatic';
     if ($('y-status').textContent !== yStatus) $('y-status').textContent = yStatus;
     $('chart-title').textContent = m.title;
-    // The standings may show a run outside the window; say so, as there is no
-    // marker to draw.
-    // (With nothing pinned they show the latest run, after a frozen window.)
-    // Mid-drag the window is only a preview, so it says nothing yet.
     const pinnedAt = pinnedIndex();
     const shownT = +snapshots[pinnedAt ?? snapshots.length - 1].t;
-    const outside = !drag && (shownT < +view.t0 || shownT > +view.t1);
     $('chart-sub').textContent = `${m.pooled ? POOL_TEXT[state.pool][0].toUpperCase() + POOL_TEXT[state.pool].slice(1) : state.phase === '2' ? 'Phase two' : 'Linear speed fit'} · ${fmtDay.format(view.t0)} to ${fmtDay.format(view.t1)}`
-      + (outside ? ` · standings at ${fmtTime.format(shownT)}, outside this window` : '');
+      + outsideNote();
 
-    const W = Math.max(280, chartEl.clientWidth);
-    const H = Math.round(Math.max(260, Math.min(440, W * 0.46)));
+    const W = plotWidth();
+    const H = plotHeight(W);
     const margin = { top: 12, right: 14, bottom: 28, left: 52 };
     svg.attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H);
     svg.selectAll(':scope > g').remove();
@@ -1661,7 +1730,7 @@ footer b { color: var(--ink); font-weight: 600; }
   function renderMini() {
     mini ??= buildMini();
     const { axis, ticks, context, focus, shade, brush, brushG, grips } = mini;
-    const m = view.metric;
+    const m = state.plot === 'scatter' ? displayMetric(state.yAxis) : view.metric;
     const W = Math.max(280, miniEl.clientWidth);
     const H = 64;
     const margin = { top: 4, right: 14, bottom: 18, left: 52 };
@@ -1754,7 +1823,7 @@ footer b { color: var(--ink); font-weight: 600; }
           mini.decorate(selection);
           hideHover();
           computeView();
-          renderChart();
+          renderPlot();
         }
         return;
       }
@@ -1765,7 +1834,7 @@ footer b { color: var(--ink); font-weight: 600; }
       mini.decorate(selection);
       hideHover();
       computeView();
-      renderChart(); // the menu and end status catch up on release
+      renderPlot(); // the menu and end status catch up on release
       return;
     }
     if (empty) drag.collapsed = true;
@@ -1784,7 +1853,7 @@ footer b { color: var(--ink); font-weight: 600; }
         // The chart previewed the drag; show the unchanged window again.
         hideHover();
         computeView();
-        renderChart();
+        renderPlot();
       }
       mini.moveTo(view.t0, view.t1); // and undo the lens's move
       // Save anything that waited for the drag (a radio change, a pin); a
@@ -1939,8 +2008,40 @@ footer b { color: var(--ink); font-weight: 600; }
   const scatterTip = $('scatter-tip');
   const DOT_R = 5;
   const HOVER_PX = 22; // a dot takes the pointer from this far away
-  let scatter = null; // the last render: scales, dots by team, frame signature
+  const MAX_ZOOM = 100;
+  let scatter = null; // the last render: dots by team, size, frame signature
   let scatterTeam = null; // the team under the pointer
+  let scatterScores = null; // every team's scores in the window, until view or metrics change
+
+  // Zooming magnifies the square plot around the pointer. scatterZoom holds the
+  // transform with the plot it applies to, to follow a change of size.
+  let scatterZoom = { transform: d3.zoomIdentity, left: 0, top: 0, side: 1, domains: '' };
+  let syncingZoom = false;
+  const zoom = d3.zoom().scaleExtent([1, MAX_ZOOM]).clickDistance(4)
+    // Plain scrolling, and one finger on the unzoomed plot, move the page.
+    .filter(e => e.type === 'wheel' ? e.ctrlKey || e.metaKey
+      : e.type === 'touchstart' ? e.touches.length > 1 || scatterZoom.transform.k > 1 : !e.button && !e.ctrlKey)
+    .on('zoom', ({ transform }) => {
+      if (syncingZoom) return;
+      scatterZoom.transform = transform;
+      renderScatter();
+    });
+  // Keeps the same part of the plot in view when its size changes, and goes
+  // back to the whole plot when its bounds do.
+  function syncZoom(left, top, side, domains) {
+    const old = scatterZoom;
+    if (old.left === left && old.top === top && old.side === side && old.domains === domains) return old.transform;
+    const { k, x, y } = old.transform;
+    const moved = (t, from, to) => to * (1 - k) + (t - from * (1 - k)) * side / old.side;
+    const transform = old.domains === domains ? d3.zoomIdentity.translate(moved(x, old.left, left), moved(y, old.top, top)).scale(k) : d3.zoomIdentity;
+    scatterZoom = { transform, left, top, side, domains };
+    const extent = [[left, top], [left + side, top + side]];
+    zoom.extent(extent).translateExtent(extent);
+    syncingZoom = true;
+    scatterSvg.call(zoom.transform, transform);
+    syncingZoom = false;
+    return transform;
+  }
 
   // Bounds cover the whole window, so the frame holds still during playback.
   // A metric with a fixed range zooms to quarters of it, as the official plot
@@ -1962,20 +2063,30 @@ footer b { color: var(--ink); font-weight: 600; }
       const r = snap.byTeam.get(team);
       const x = r ? mx.value(r, state.pool) : null;
       const y = r ? my.value(r, state.pool) : null;
-      return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+      return Number.isFinite(x) && Number.isFinite(y) ? { t: +snap.t, x, y } : null;
     };
+    const metrics = [state.phase, state.pool, state.display, state.xAxis, state.yAxis].join();
+    if (scatterScores?.view !== view || scatterScores.metrics !== metrics) {
+      const byTeam = new Map([...view.series.keys()].map(team => [team, view.visible.map(s => score(s, team)).filter(Boolean)]));
+      scatterScores = { view, metrics, byTeam };
+    }
     // A linked run can lie outside the window; the bounds take it in too.
-    const values = [...new Set([...view.visible, shown])]
-      .flatMap(snap => [...snap.byTeam.keys()].map(team => score(snap, team))).filter(Boolean);
+    const values = [...[...scatterScores.byTeam.values()].flat(), ...[...shown.byTeam.keys()].map(team => score(shown, team)).filter(Boolean)];
 
-    const margin = { top: 10, right: 12, bottom: 44, left: 58 };
-    const W = Math.max(200, $('scatter-wrap').clientWidth);
-    const side = W - margin.left - margin.right; // the plot itself is square
-    const H = side + margin.top + margin.bottom;
-    const x = d3.scaleLinear().domain(scatterDomain(mx, values.map(v => v.x))).range([margin.left, margin.left + side]);
-    const y = d3.scaleLinear().domain(scatterDomain(my, values.map(v => v.y))).range([margin.top + side, margin.top]);
+    const W = plotWidth();
+    const H = plotHeight(W);
+    const gutter = { top: 10, right: 12, bottom: 44, left: 58 };
+    const side = Math.min(W - gutter.left - gutter.right, H - gutter.top - gutter.bottom); // the plot is square
+    const left = gutter.left + Math.floor((W - gutter.left - gutter.right - side) / 2);
+    const top = gutter.top;
+    const inside = ([px, py]) => px >= left - 0.5 && px <= left + side + 0.5 && py >= top - 0.5 && py <= top + side + 0.5;
+    const baseX = d3.scaleLinear().domain(scatterDomain(mx, values.map(v => v.x))).range([left, left + side]);
+    const baseY = d3.scaleLinear().domain(scatterDomain(my, values.map(v => v.y))).range([top + side, top]);
+    const transform = syncZoom(left, top, side, JSON.stringify([metrics, baseX.domain(), baseY.domain()]));
+    const x = transform.rescaleX(baseX);
+    const y = transform.rescaleY(baseY);
     // Only a change of run moves the dots; a new frame places them afresh.
-    const frame = JSON.stringify([state.phase, state.pool, state.display, state.xAxis, state.yAxis, W, x.domain(), y.domain()]);
+    const frame = JSON.stringify([metrics, W, x.domain(), y.domain()]);
     const moves = scatter?.frame === frame && !matchMedia('(prefers-reduced-motion: reduce)').matches;
     const old = scatter?.dots ?? new Map();
 
@@ -1987,37 +2098,49 @@ footer b { color: var(--ink); font-weight: 600; }
       const before = old.get(team);
       dots.set(team, {
         team, at, to, now: moves && before ? before.now : to, place: before?.place, on: state.highlight.has(team),
-        path: view.visible.filter(s => s.t < shown.t).map(s => score(s, team)).filter(Boolean).map(p => [x(p.x), y(p.y)]),
+        path: (scatterScores.byTeam.get(team) ?? []).filter(p => p.t < +shown.t).map(p => ({ t: p.t, at: [x(p.x), y(p.y)] })),
       });
     });
-    scatter = { frame, dots, W, H, mx, my, shown };
+    scatter = { frame, dots, W, H, mx, my, shown, inside, baseX, baseY, span: Math.max(1, view.visible[view.visible.length - 1].t - view.visible[0].t) };
 
-    scatterSvg.interrupt().attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H);
+    scatterSvg.interrupt('move').attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H)
+      .classed('is-zoomed', transform.k > 1);
     let g = scatterSvg.select('g.plot');
     if (g.empty()) {
       g = scatterSvg.append('g').attr('class', 'plot');
+      g.append('clipPath').attr('id', 'scatter-clip').append('rect');
       for (const layer of ['axes', 'trails', 'teams']) g.append('g').attr('class', layer);
+      g.select('.trails').attr('clip-path', 'url(#scatter-clip)');
     }
+    g.select('#scatter-clip rect').attr('x', left).attr('y', top).attr('width', side).attr('height', side);
     const axes = g.select('.axes');
     axes.selectAll('*').remove();
     const line = (v, a, b, c, d) => axes.append('line').attr('x1', a).attr('y1', b).attr('x2', c).attr('y2', d)
       .style('stroke', v === 0 ? 'var(--axis)' : 'var(--grid)');
     const text = (label, px, py, anchor) => axes.append('text').attr('x', px).attr('y', py).attr('text-anchor', anchor).text(label);
-    // A zoomed fixed range is ticked at the quarters it zooms to.
-    const ticks = (m, scale) => m.domain ? d3.range(0, 5).map(i => i * m.domain[1] / 4)
-      .filter(v => v >= scale.domain()[0] && v <= scale.domain()[1]) : scale.ticks(5);
-    for (const v of ticks(mx, x)) {
-      line(v, x(v), margin.top, x(v), margin.top + side);
-      text((mx.tick ?? d3.format('~s'))(v), x(v), margin.top + side + 17, 'middle');
+    // The whole plot has a fixed range's quarters for ticks; zoomed in, ticks
+    // get the decimals their spacing needs.
+    const ticks = (m, scale) => {
+      if (transform.k > 1) {
+        const fmt = scale.tickFormat(5);
+        return scale.ticks(5).map(v => [v, fmt(v) + (m.tick?.(0).endsWith('%') ? '%' : '')]);
+      }
+      const [lo, hi] = scale.domain();
+      return (m.domain ? d3.range(0, 5).map(i => i * m.domain[1] / 4).filter(v => v >= lo && v <= hi) : scale.ticks(5))
+        .map(v => [v, (m.tick ?? d3.format('~s'))(v)]);
+    };
+    for (const [v, label] of ticks(mx, x)) {
+      line(v, x(v), top, x(v), top + side);
+      text(label, x(v), top + side + 17, 'middle');
     }
-    for (const v of ticks(my, y)) {
-      line(v, margin.left, y(v), margin.left + side, y(v));
-      text((my.tick ?? d3.format('~s'))(v), margin.left - 8, y(v), 'end').attr('dy', '0.32em');
+    for (const [v, label] of ticks(my, y)) {
+      line(v, left, y(v), left + side, y(v));
+      text(label, left - 8, y(v), 'end').attr('dy', '0.32em');
     }
     const axisTitle = m => m.title + (m.unit ? ` (${m.unit})` : '') + (m.lowerIsBetter ? ', lower is better' : '');
-    text(axisTitle(mx), margin.left + side / 2, H - 6, 'middle').attr('class', 'axis-title');
+    text(axisTitle(mx), left + side / 2, H - 6, 'middle').attr('class', 'axis-title');
     text(axisTitle(my), 0, 0, 'middle').attr('class', 'axis-title')
-      .attr('transform', `translate(12,${margin.top + side / 2}) rotate(-90)`);
+      .attr('transform', `translate(${left - 46},${top + side / 2}) rotate(-90)`);
 
     // Highlighted teams are drawn last, above the grey ones.
     const list = [...dots.values()].sort((a, b) => a.on - b.on);
@@ -2030,7 +2153,10 @@ footer b { color: var(--ink); font-weight: 600; }
     teams.select('circle').style('fill', d => d.on ? seriesPaint(d.team, scatterSvg) : 'var(--context)')
       .style('stroke', 'var(--surface)').attr('stroke-width', 2);
     teams.select('text').each(function (d) { d.width = this.getComputedTextLength(); });
-    placeLabels([...list].reverse(), { x0: margin.left, x1: margin.left + side, y0: margin.top, y1: margin.top + side });
+    // Labels may use the room to the right of the plot.
+    const seen = list.filter(d => inside(d.to));
+    list.forEach(d => { if (!inside(d.to)) d.place = null; });
+    placeLabels(seen.reverse(), { x0: left, x1: W - 2, y0: top, y1: top + side });
     teams.select('text').style('visibility', d => d.place ? null : 'hidden') // (still measurable)
       .attr('x', d => d.place?.dx).attr('y', d => d.place?.dy);
 
@@ -2039,16 +2165,37 @@ footer b { color: var(--ink); font-weight: 600; }
     if (moves) {
       const from = new Map(list.map(d => [d.team, d.now]));
       // The same pace as the table rows, which move with the dots.
-      scatterSvg.transition().duration(360).ease(d3.easeCubicOut).tween('move', () => t => {
+      scatterSvg.transition('move').duration(360).ease(d3.easeCubicOut).tween('move', () => t => {
         for (const d of dots.values()) d.now = [0, 1].map(k => from.get(d.team)[k] + (d.to[k] - from.get(d.team)[k]) * t);
         moveScatter();
       });
     }
 
-    $('scatter-title').textContent = `${mx.title} and ${inSentence(my.title)}`;
-    $('scatter-sub').textContent = `${dots.size} of ${shown.byTeam.size} teams have both scores in this run.`;
+    const away = dots.size - seen.length;
+    $('chart-title').textContent = `${mx.title} and ${inSentence(my.title)}`;
+    $('chart-sub').textContent = away ? `${seen.length} of ${dots.size} teams in view${outsideNote()}` : `${dots.size} of ${shown.byTeam.size} teams have both scores${outsideNote()}`;
     $('scatter-desc').textContent = `Scatter plot of ${inSentence(my.title)} against ${inSentence(mx.title)} for ${dots.size} teams at ${fmtTime.format(shown.t)}. The standings table below lists the values.`;
+    const status = `· ${d3.format(transform.k < 10 ? '.1~f' : '.0f')(transform.k)}×`;
+    if ($('zoom-status').textContent !== status) $('zoom-status').textContent = status;
+    $('zoom-in').setAttribute('aria-disabled', String(transform.k >= MAX_ZOOM));
+    for (const id of ['zoom-out', 'zoom-reset']) $(id).setAttribute('aria-disabled', String(transform.k <= 1));
+    $('zoom-fit').setAttribute('aria-disabled', String(!list.some(d => d.on)));
     showScatterTip();
+  }
+
+  // Zooms to where the highlighted teams are in the run shown. Trails can span
+  // the whole plot, so they do not count.
+  function fitScatter() {
+    const points = [...scatter.dots.values()].filter(d => d.on).map(d => d.at);
+    if (!points.length) return;
+    const [x0, x1] = d3.extent(points, p => scatter.baseX(p.x));
+    const [y0, y1] = d3.extent(points, p => scatter.baseY(p.y));
+    const { left, top, side } = scatterZoom;
+    const k = Math.max(1, Math.min(MAX_ZOOM, 0.8 * side / Math.max(x1 - x0, y1 - y0, side / 20)));
+    scatterSvg.call(zoom.transform, d3.zoomIdentity
+      .translate(left + side / 2 - k * (x0 + x1) / 2, top + side / 2 - k * (y0 + y1) / 2).scale(k));
+    // (Moved back inside the plot's bounds.)
+    scatterSvg.call(zoom.translateBy, 0, 0);
   }
 
   // A label keeps its side of the dot while that side is clear, so labels do
@@ -2081,20 +2228,36 @@ footer b { color: var(--ink); font-weight: 600; }
     }
   }
 
-  // Highlighted teams keep their trails; a grey team shows one under the pointer.
+  // Highlighted teams keep their trails; a grey team shows one under the
+  // pointer. A trail is a stack of bands by age, as a share of the window:
+  // wide and solid at the dot, thin and faint at the window's start.
+  const TRAIL_BANDS = 16;
   function drawScatterTrails() {
-    scatterSvg.select('.trails').selectAll('path')
-      .data([...scatter.dots.values()].filter(d => d.on || d.team === scatterTeam), d => d.team).join('path')
-      .attr('data-team', d => d.team).attr('fill', 'none')
-      .style('stroke', d => d.on ? seriesPaint(d.team, scatterSvg) : 'var(--ink-2)')
-      .attr('stroke-width', d => d.team === scatterTeam ? 2.5 : 1.5)
-      .attr('stroke-opacity', d => d.team === scatterTeam ? 1 : 0.55)
-      .attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round');
+    const trails = [...scatter.dots.values()].filter(d => d.on || d.team === scatterTeam);
+    const bands = trails.flatMap(d => {
+      const paths = new Map();
+      for (let i = 1; i < d.path.length; i += 1) {
+        const [a, b] = [d.path[i - 1], d.path[i]];
+        if (a.at[0] === b.at[0] && a.at[1] === b.at[1]) continue;
+        const band = Math.min(TRAIL_BANDS - 1, Math.floor((scatter.shown.t - b.t) / scatter.span * TRAIL_BANDS));
+        paths.set(band, `${paths.get(band) ?? `M${a.at}`}L${b.at}`);
+      }
+      // The newest band runs on to the dot, wherever that is on its way.
+      const last = d.path[d.path.length - 1];
+      if (last && !paths.has(0)) paths.set(0, `M${last.at}`);
+      return [...paths].map(([band, path]) => ({ d, band, path }));
+    }).sort((a, b) => b.band - a.band);
+    scatterSvg.select('.trails').selectAll('path').data(bands, b => `${b.d.team}/${b.band}`).join('path').order()
+      .attr('data-team', b => b.d.team).attr('data-band', b => b.band).attr('fill', 'none').attr('d', b => b.path)
+      .style('stroke', b => b.d.on ? seriesPaint(b.d.team, scatterSvg) : 'var(--ink-2)')
+      .attr('stroke-width', b => (3.5 - 2.75 * b.band / (TRAIL_BANDS - 1)) * (b.d.team === scatterTeam ? 1.4 : 1))
+      .attr('stroke-opacity', b => Math.min(1, 0.85 - 0.7 * b.band / (TRAIL_BANDS - 1) + (b.d.team === scatterTeam ? 0.15 : 0)))
+      .attr('stroke-linejoin', 'round');
   }
-  // Each trail ends at its dot, wherever the dot is on its way to the run.
   function moveScatter() {
-    scatterSvg.selectAll('g.team-dot').attr('transform', d => `translate(${d.now})`);
-    scatterSvg.select('.trails').selectAll('path').attr('d', d => d3.line()([...d.path, d.now]));
+    scatterSvg.selectAll('g.team-dot').attr('transform', d => `translate(${d.now})`)
+      .style('display', d => scatter.inside(d.now) ? null : 'none');
+    scatterSvg.select('.trails').selectAll('path[data-band="0"]').attr('d', b => `${b.path}L${b.d.now}`);
   }
 
   function setScatterTeam(team) {
@@ -2106,8 +2269,8 @@ footer b { color: var(--ink); font-weight: 600; }
   }
   function showScatterTip() {
     const d = scatter.dots.get(scatterTeam);
-    scatterTip.hidden = !d;
-    if (!d) return;
+    scatterTip.hidden = !d || !scatter.inside(d.to);
+    if (scatterTip.hidden) return;
     const time = document.createElement('div');
     time.className = 'tip-time';
     time.textContent = fmtTime.format(scatter.shown.t);
@@ -2144,30 +2307,46 @@ footer b { color: var(--ink); font-weight: 600; }
       $(id).addEventListener('change', () => {
         stopPlayback();
         setAxis(axis, $(id).value);
-        renderFilters(); // (the other picker may have swapped)
-        renderScatter();
+        renderAll(); // (the other picker may have swapped)
         commit();
       });
     }
+    const zoomBy = (k) => scatterSvg.call(zoom.scaleBy, k);
+    const resetZoom = () => scatterSvg.call(zoom.transform, d3.zoomIdentity);
+    for (const [id, act] of [['zoom-in', () => zoomBy(1.5)], ['zoom-out', () => zoomBy(1 / 1.5)], ['zoom-fit', fitScatter], ['zoom-reset', resetZoom]]) {
+      $(id).addEventListener('click', act);
+    }
+    scatterSvg.call(zoom).on('dblclick.zoom', null); // (two quick clicks toggle a team twice)
     const node = scatterSvg.node();
+    node.addEventListener('keydown', e => {
+      if (!scatter || e.altKey || e.ctrlKey || e.metaKey) return;
+      const pan = e.shiftKey && { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (pan) scatterSvg.call(zoom.translateBy, ...pan.map(d => d * scatterZoom.side / 5 / scatterZoom.transform.k));
+      else if (e.key === '+' || e.key === '=') zoomBy(1.5);
+      else if (e.key === '-') zoomBy(1 / 1.5);
+      else if (e.key === '0') resetZoom();
+      else return navigateRuns(e);
+      e.preventDefault();
+    });
     const teamAt = (e) => {
       if (!scatter) return null;
       const [px, py] = d3.pointer(e, node);
-      const near = d3.least(scatter.dots.values(), d => Math.hypot(d.now[0] - px, d.now[1] - py));
+      const near = d3.least([...scatter.dots.values()].filter(d => scatter.inside(d.now)), d => Math.hypot(d.now[0] - px, d.now[1] - py));
       return near && Math.hypot(near.now[0] - px, near.now[1] - py) <= HOVER_PX ? near.team : null;
     };
     node.addEventListener('pointermove', e => {
+      if (e.buttons) return setScatterTeam(null); // panning
       const team = teamAt(e);
       node.style.cursor = team ? 'pointer' : '';
       setScatterTeam(team);
     });
-    const clear = () => { if (scatter) setScatterTeam(null); };
+    const clear = () => { if (scatter) setScatterTeam(null); else scatterTeam = null; };
     node.addEventListener('pointerleave', clear);
     // A tap leaves its tooltip open; a tap elsewhere closes it.
     document.addEventListener('pointerdown', e => { if (!node.contains(e.target)) clear(); });
     window.addEventListener('resize', clear);
     // Label positions depend on text widths, which change as fonts arrive.
-    document.fonts.addEventListener('loadingdone', () => { if (view) renderScatter(); });
+    document.fonts.addEventListener('loadingdone', () => { if (scatter) renderScatter(); });
     node.addEventListener('click', e => {
       const team = teamAt(e);
       setScatterTeam(team);
@@ -2307,7 +2486,7 @@ footer b { color: var(--ink); font-weight: 600; }
         header.querySelector('button').setAttribute('aria-label', `Sort by ${g.title}`);
         sub.append(header);
       }
-      top.append(th('Status', { rowspan: rs, cls: 'gstart' }));
+      top.append(th('Status', { rowspan: rs, cls: 'gstart status' }));
     } else {
       for (const g of tableGroups()) {
         if (split) {
@@ -2522,19 +2701,17 @@ footer b { color: var(--ink); font-weight: 600; }
     computeView();
     renderFilters();
     renderLegend();
-    renderChart();
+    renderPlot();
     renderMini();
     renderTable();
-    renderScatter();
   }
 
   function pin(i) {
     // In a frozen window, its last run is the window's own pin, however it was
     // reached; any other run is the reader's.
     state.pinned = pinFor(i);
-    renderChart();
+    renderPlot();
     renderTable();
-    renderScatter();
     writeUrl();
   }
 
@@ -2593,7 +2770,6 @@ footer b { color: var(--ink); font-weight: 600; }
   }
 
   function navigateRuns(e) {
-    if (e.target.matches('select')) return; // arrows choose an option there
     if (!view || e.altKey || e.ctrlKey || e.metaKey || !['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Escape'].includes(e.key)) return;
     e.preventDefault();
     stopPlayback();
@@ -2616,7 +2792,7 @@ footer b { color: var(--ink); font-weight: 600; }
   // not been applied, and a change would be lost.
   function setControlsEnabled(on) {
     document.body.classList.toggle('loading', !on);
-    document.querySelectorAll('.opts input, #range, .st-nav button, .scrubber, .axis-pickers select').forEach((el) => { el.disabled = !on; });
+    document.querySelectorAll('.opts input, #range, .st-nav button, .scrubber, .axis-pickers select, #zoom-actions button').forEach((el) => { el.disabled = !on; });
   }
 
   // The range menu: a button that opens two groups of radio buttons, the
@@ -2732,7 +2908,7 @@ footer b { color: var(--ink); font-weight: 600; }
     phaseViews.set(state.phase, { ...state, highlight: new Set(state.highlight) });
     const highlights = new Set(state.highlight);
     configurePhase(phase);
-    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, highlight: highlights }, phaseViews.get(phase));
+    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, highlight: highlights }, phaseViews.get(phase), { plot: state.plot });
     setSnapshots(phaseRuns[phase]);
     hideHover();
     renderLatestRun();
@@ -2827,6 +3003,8 @@ footer b { color: var(--ink); font-weight: 600; }
     wireHelpTooltips();
     document.querySelectorAll('.opts input').forEach((el) => {
       el.addEventListener('change', () => {
+        // Playback carries on in the other plot.
+        if (el.name === 'plot') { state.plot = el.value; hideHover(); renderAll(); commit(); return; }
         stopPlayback();
         if (el.name === 'phase') { switchPhase(el.value); return; }
         state[el.name] = el.value;
@@ -2851,6 +3029,7 @@ footer b { color: var(--ink); font-weight: 600; }
       pin(i);
     });
     wireScatter();
+    $('legend').addEventListener('scroll', fadeLegend, { passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopPlayback(); });
     for (const [id, key] of RUN_BUTTONS) {
       $(id).addEventListener('click', () => {
@@ -2918,11 +3097,11 @@ footer b { color: var(--ink); font-weight: 600; }
           return;
         }
         hideHover();
-        renderChart();
+        renderPlot();
         renderMini();
-        renderScatter();
+        fadeLegend();
       });
-    }).observe(chartEl);
+    }).observe($('plots'));
   }
 
   // The workflow looks for a new judge run every 15 minutes. Revalidate the
@@ -2985,7 +3164,7 @@ footer b { color: var(--ink); font-weight: 600; }
         // Advance the live lines to the present even without a new scoring run.
         hideHover();
         computeView();
-        renderChart();
+        renderPlot();
         renderMini();
       }
     } catch {
@@ -3022,11 +3201,14 @@ footer b { color: var(--ink); font-weight: 600; }
       }
     });
     const params = new URLSearchParams(location.search);
-    const linkedPhase = URL_KEYS.some(key => params.has(key));
-    let savedPhase;
-    try { savedPhase = JSON.parse(localStorage.getItem(STORE_KEY) || 'null')?.phase; } catch {}
-    configurePhase((linkedPhase ? params.get('phase') : savedPhase) === '1' ? '1' : '2');
+    const linkedView = URL_KEYS.some(key => params.has(key));
+    let savedView;
+    try { savedView = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch {}
+    configurePhase((linkedView ? params.get('phase') : savedView?.phase) === '1' ? '1' : '2');
     Object.assign(state, DEFAULTS, { sort: { ...DEFAULTS.sort } });
+    // Show the right plot's controls while the data loads.
+    if ((linkedView ? params.get('plot') : savedView?.plot) === 'scatter') state.plot = 'scatter';
+    showPlotControls();
     wire();
     try {
       setSnapshots(await loadSnapshots());

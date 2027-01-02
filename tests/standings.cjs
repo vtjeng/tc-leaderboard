@@ -150,7 +150,7 @@ const settled = page => page.waitForFunction(() => document.querySelector('#tbod
     for (const [width, height] of [[320, 568], [390, 664], [390, 844], [640, 800], [844, 390], [900, 800]]) {
       await fixture.setViewportSize({ width, height });
       await fixture.waitForFunction(() => document.querySelector('#svg').getAttribute('width') ===
-        String(Math.max(280, document.querySelector('#chart').clientWidth)));
+        String(Math.max(200, document.querySelector('#chart').clientWidth)));
       assert.equal(await fixture.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
     await fixture.goto(shared);

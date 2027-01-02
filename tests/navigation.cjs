@@ -174,7 +174,7 @@ const shown = page => page.locator('#st-time').textContent();
     for (const [width, height] of [[320, 568], [390, 664], [390, 844], [640, 800], [844, 390], [900, 800]]) {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(() => document.querySelector('#svg').getAttribute('width') ===
-        String(Math.max(280, document.querySelector('#chart').clientWidth)));
+        String(Math.max(200, document.querySelector('#chart').clientWidth)));
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const title = await page.locator('#st-title').boundingBox();
       const nav = await page.locator('.st-nav').boundingBox();

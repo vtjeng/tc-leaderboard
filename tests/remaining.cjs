@@ -215,7 +215,7 @@ const hoverLatest = async page => {
     for (const [width, height] of [[320, 568], [390, 844], [844, 390], [900, 800], [1280, 900]]) {
       await page.setViewportSize({ width, height });
       await page.waitForFunction(() => document.querySelector('#svg').getAttribute('width') ===
-        String(Math.max(280, document.querySelector('#chart').clientWidth)));
+        String(Math.max(200, document.querySelector('#chart').clientWidth)));
       const frame = await page.locator('#svg').boundingBox();
       await toggle(page, 'matched').click();
       await toggle(page, 'remaining').click();
