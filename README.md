@@ -101,7 +101,8 @@ the address bar, so a copied link reproduces the view:
   the log of the value; for matched and phase-two scores it is the log of what is
   left to the maximum, so 90, 99 and 99.9 are evenly spaced. It is d3's symlog, which shows the best score itself
   and is close to linear within the metric's `logFrom` of it. Count axes label
-  ticks by the distance, such as `−10`, from the largest maximum in the window.
+  ticks by the distance, such as `−10`, from the largest maximum in the window,
+  while that maximum is on the axis.
 - `display`: absent or `remaining` shows unmatched Points, PRNG, Sessions,
   and Anim in both the chart and standings; `matched` shows matched values.
   The global Matched/Remaining switch converts fixed bounds (98–100% PRNG
@@ -244,6 +245,11 @@ mapping and the distinction between zero, missing, and provisional scores.
 `tests/tooltips.cjs` checks the composite formula, introductory component help,
 immediate tooltips with mouse, keyboard and touch, dismissal, viewport bounds,
 and tablet table width. Run it with the same server.
+
+`tests/axes.cjs` checks that axis labels stay whole and apart, and plots finite,
+for every metric on both scales, fitted and zoomed. It also covers negative speed
+estimates, teams on the same spot of the scatter, and the log scale's tooltip.
+Run it with the same server.
 
 `tests/latest.cjs` checks that lines stop at the final run in both phases,
 including the overview, refreshes without new data, real scoring-run timestamps,
