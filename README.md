@@ -97,10 +97,9 @@ the address bar, so a copied link reproduces the view:
   Values outside the bounds are clipped. Click it again to refit;
   **Reset**, or changing the metric or pool, restores automatic scaling.
 - `scale`: `log` or `linear`, for the score axes of both plots and the overview.
-  Phase one defaults to `log`, phase two to `linear`. Log spreads out the best
-  scores. Where lower is better it is the log of the value; for matched and
-  phase-two scores it is the log of what is left to the maximum, so 90, 99 and
-  99.9 are evenly spaced. It is d3's symlog, which shows the best score itself
+  Absent, `log`, which spreads out the best scores. Where lower is better it is
+  the log of the value; for matched and phase-two scores it is the log of what is
+  left to the maximum, so 90, 99 and 99.9 are evenly spaced. It is d3's symlog, which shows the best score itself
   and is close to linear within the metric's `logFrom` of it. Count axes label
   ticks by the distance, such as `−10`, from the largest maximum in the window.
 - `display`: absent or `remaining` shows unmatched Points, PRNG, Sessions,

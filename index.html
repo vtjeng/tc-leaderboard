@@ -1060,7 +1060,7 @@ footer b { color: var(--ink); font-weight: 600; }
       return ticks.map((v) => [v, fmt(v) + percent]);
     }
     const label = metric.tick ?? d3.format('~s');
-    return ticks.map((v) => {
+    return ticks.sort(d3.ascending).map((v) => {
       if (max != null && metric.domain) return [v, v + percent];
       // Counts have uneven maxima, so their ticks say how far below it they are.
       if (max != null && v !== 0) return [v, v === max ? fmtInt(max) : `−${label(Math.round(max - v))}`];
@@ -1100,9 +1100,9 @@ footer b { color: var(--ink); font-weight: 600; }
   // plot is 'time' (one metric over time) or 'scatter' (one metric against another).
   // xAxis and yAxis are the scatter's metrics. Phase two's match the official
   // leaderboard's plot; phase one's has none, so it sets accuracy against speed.
-  // Phase one's finish was decided by the last few points of 24,531, hence its log scale.
+  // Leaders finish close to the best score in both phases, hence the log scale.
   const PHASE_ONE_DEFAULTS = { plot: 'time', scale: 'log', trails: 'show', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
-  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', scale: 'linear', sort: { key: 'composite-combined', dir: 'desc' } };
+  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
   let DEFAULTS = PHASE_TWO_DEFAULTS;
   const isLog = () => state.scale === 'log';
   const phaseViews = new Map();

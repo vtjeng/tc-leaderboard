@@ -34,7 +34,7 @@ const plot = page => page.evaluate(() => {
 });
 const settled = page => page.waitForTimeout(450); // Longer than the 360 ms movement.
 const near = (actual, expected, label) => actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < 0.001, `${label}: ${actual} vs ${expected}`)); // Rounding only.
-const scatter = `${base}?phase=2&plot=scatter`;
+const scatter = `${base}?phase=2&plot=scatter&scale=linear`; // Linear positions are simple fractions.
 const toggle = (page, plot) => page.locator(`label:has(#plot-${plot})`).click();
 // Page positions of everything around the plots, which should never move.
 const layout = page => page.evaluate(() => Object.fromEntries(['.card', '.card-head', '[aria-label="Plot"]', '.controls', '.seg-range', '#legend', '#plots', '#mini-wrap', '#player', '#standings', '.st-nav', '#thead']
@@ -99,7 +99,7 @@ const axisText = page => page.locator('#scatter .axes text').evaluateAll(els => 
       await still('zooming');
       await page.locator('#y-axis').selectOption('diff-readability');
       await still('changing an axis');
-      await page.locator('label:has(#scale-log)').click();
+      await page.locator('label:has(#scale-linear)').click();
       await still('changing the scale');
       await page.locator('label:has(#trails-hide)').click();
       await still('hiding trails');
@@ -307,7 +307,7 @@ const axisText = page => page.locator('#scatter .axes text').evaluateAll(els => 
     assert.equal(await zoomed(page), 1, 'new bounds start unzoomed');
     const logged = await plot(page);
     assert.ok(logged.dots.Alpha[0] < 0.4 && logged.dots.Alpha[1] < 0.6 && logged.dots.Alpha.every(v => v > 0), 'a log scale makes room near the maximum');
-    assert.equal(await param(page, 'scale'), 'log');
+    assert.equal(await param(page, 'scale'), null, 'log is the default');
     await page.locator('#zoom-fit').click();
     assert.ok((await plot(page)).ticks.length >= 6, 'zoomed log axes keep their ticks'); // Two titles, and two ticks an axis.
     await page.locator('label:has(#scale-linear)').click();

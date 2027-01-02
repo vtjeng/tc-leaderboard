@@ -95,7 +95,7 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
     await page.locator('label:has(#pool-pub)').click();
     assert.equal(range(page), null, 'pool changes reset the scale');
 
-    // Log scale: phase one's default. Zero stays on it, each power of ten gets
+    // Log scale: the default. Zero stays on it, each power of ten gets
     // the same room, and fixed bounds survive a change of scale.
     const scaled = name => page.locator(`label:has(#scale-${name})`).click();
     const param = key => page.evaluate(k => new URLSearchParams(location.search).get(k), key);
@@ -158,9 +158,10 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
       const shownAt = await page.locator('#svg circle').count();
       assert.equal(shownAt, 1, `${metric}: the highlighted team stays in view`);
     }
-    // Each phase keeps its own scale.
+    // Each phase keeps its own scale, log until changed.
     await page.locator('label:has(#phase-two)').click();
-    assert.equal(await page.locator('#scale-linear').isChecked(), true);
+    assert.equal(await page.locator('#scale-log').isChecked(), true);
+    await scaled('linear');
     await page.locator('label:has(#phase-one)').click();
     assert.equal(await page.locator('#scale-log').isChecked(), true);
 
