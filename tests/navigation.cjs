@@ -156,6 +156,29 @@ const shown = page => page.locator('#st-time').textContent();
     // Longer than one 800 ms playback interval, to catch an uncancelled timer.
     await page.waitForTimeout(1000);
     assert.equal(await shown(page), middle, 'paused playback cannot advance later');
+    // Speed: each press goes one faster, then back to 1×, without pausing.
+    const speed = page.locator('#st-speed');
+    await start.click();
+    await play.click();
+    for (const label of ['2×', '4×', '8×']) {
+      await speed.click();
+      assert.equal(await speed.textContent(), label);
+      assert.equal(await speed.getAttribute('aria-label'), `Playback speed: ${label}`);
+    }
+    await page.waitForFunction(() => document.querySelector('#st-play').getAttribute('aria-pressed') === 'false');
+    assert.equal(await shown(page), latest);
+    // Two steps at 8× take 200 ms, where one at 1× takes 800; the rest is slack.
+    // Timed in the page, as the clicks' own overhead would blur it.
+    const pass = await page.evaluate(() => new Promise(done => {
+      const button = document.querySelector('#st-play');
+      button.click(); // Restarts from the first run.
+      const began = performance.now();
+      new MutationObserver(() => { if (button.getAttribute('aria-pressed') === 'false') done(performance.now() - began); }).observe(button, { attributes: true });
+    }));
+    assert.ok(pass >= 190 && pass < 700, `a pass at 8× took ${pass} ms`);
+    await speed.click();
+    assert.equal(await speed.textContent(), '1×');
+    await start.click();
     await end.click();
     assert.equal(await shown(page), latest, 'end button reaches the last window run');
     assert.equal(await end.getAttribute('aria-disabled'), 'true');

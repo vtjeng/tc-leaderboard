@@ -50,6 +50,11 @@ const labelsOverlap = page => page.evaluate(() => {
   return boxes.some((a, i) => boxes.slice(i + 1).some(b => a.left < b.right && b.left < a.right && a.top + 4 < b.bottom && b.top + 4 < a.bottom));
 });
 
+const axisText = page => page.locator('#scatter .axes text').evaluateAll(els => els.every(el => {
+  const [r, svg] = [el, el.ownerSVGElement].map(e => e.getBoundingClientRect());
+  return r.left >= svg.left && r.right <= svg.right && r.top >= svg.top && r.bottom <= svg.bottom;
+}));
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -89,10 +94,7 @@ const labelsOverlap = page => page.evaluate(() => {
       assert.deepEqual([await page.locator('#x-axis').inputValue(), await page.locator('#y-axis').inputValue()], ['correctness', 'maintainability']);
       assert.equal(await param(page, 'x_axis'), null, 'default axes stay out of the link');
       assert.equal(await param(page, 'plot'), 'scatter');
-      assert.ok(await page.locator('#scatter .axis-title').evaluateAll(els => els.every(el => {
-        const [r, svg] = [el, el.ownerSVGElement].map(e => e.getBoundingClientRect());
-        return r.left >= svg.left && r.right <= svg.right && r.top >= svg.top && r.bottom <= svg.bottom;
-      })), `axis titles are whole at ${width}px`);
+      assert.ok(await axisText(page), `axis text is whole at ${width}px`);
       await page.locator('#zoom-fit').click();
       await still('zooming');
       await page.locator('#y-axis').selectOption('diff-readability');
@@ -114,6 +116,10 @@ const labelsOverlap = page => page.evaluate(() => {
       await toggle(page, 'time');
       before = line;
       await still('switching back');
+      // The longest tick, 24,531, is at the right edge here.
+      await page.goto(`${base}?phase=1&plot=scatter&display=matched`);
+      await ready(page);
+      assert.ok(await axisText(page), `phase one's axis text is whole at ${width}px`);
       await page.close();
     }));
 
@@ -300,7 +306,7 @@ const labelsOverlap = page => page.evaluate(() => {
     await page.locator('label:has(#scale-log)').click();
     assert.equal(await zoomed(page), 1, 'new bounds start unzoomed');
     const logged = await plot(page);
-    assert.ok(logged.dots.Alpha[0] > 0.4 && logged.dots.Alpha[1] > 0.6 && logged.dots.Alpha.every(v => v < 1), 'a log scale raises middling scores');
+    assert.ok(logged.dots.Alpha[0] < 0.4 && logged.dots.Alpha[1] < 0.6 && logged.dots.Alpha.every(v => v > 0), 'a log scale makes room near the maximum');
     assert.equal(await param(page, 'scale'), 'log');
     await page.locator('#zoom-fit').click();
     assert.ok((await plot(page)).ticks.length >= 6, 'zoomed log axes keep their ticks'); // Two titles, and two ticks an axis.

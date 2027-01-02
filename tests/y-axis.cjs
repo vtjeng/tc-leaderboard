@@ -129,24 +129,35 @@ const ready = page => page.waitForSelector('body:not(.loading):not(.load-failed)
         assert.equal(await page.locator('#svg path.line').evaluateAll(els => els.some(el => /NaN|Infinity/.test(el.getAttribute('d')))), false);
       }
     }
-    // Until the reader picks a scale, it suits what is shown: log for what
-    // remains, linear for matched scores. A choice then holds in both.
-    const isLog = () => page.locator('#scale-log').isChecked();
+    // Matched scores are spaced by what is left to the maximum: Remaining, upside down.
     const show = name => page.locator(`label:has(#display-${name})`).click();
     await page.goto(`${base}?phase=1&teams=vtjeng`);
     await ready(page);
+    const rect = await page.locator('#plot-clip rect').evaluate(el => +el.getAttribute('y') * 2 + +el.getAttribute('height'));
+    await page.locator('label:has(#metric-prng)').click(); // Its maximum is 100% in every run, so the mirror is exact.
+    const leftTicks = await labels();
     await show('matched');
-    assert.deepEqual([await isLog(), await param('scale')], [false, null]);
+    assert.equal(await page.locator('#scale-log').isChecked(), true);
+    assert.deepEqual(Object.keys(await labels()).sort(), ['0%', '100%', '90%', '99%', '99.9%', '99.99%']);
+    // A tenth of a pixel allows for rounding.
+    const mirrored = Object.fromEntries([['100%', '0%'], ['99.9%', '0.1%'], ['99%', '1%'], ['90%', '10%'], ['0%', '100%']].map(([a, b]) => [a, leftTicks[b]]));
+    const now = await labels();
+    for (const [name, y] of Object.entries(mirrored)) assert.ok(Math.abs(now[name] + y - rect) < 0.1, `${name}: ${now[name]} mirrors ${y}`);
+    const end = await page.locator('#svg circle').first().evaluate(el => +el.getAttribute('cy'));
     await show('remaining');
-    assert.deepEqual([await isLog(), await param('scale')], [true, null]);
-    await scaled('linear');
+    assert.ok(Math.abs(await page.locator('#svg circle').first().evaluate(el => +el.getAttribute('cy')) + end - rect) < 0.1);
     await show('matched');
-    await show('remaining');
-    assert.deepEqual([await isLog(), await param('scale')], [false, 'linear']);
-    await page.reload();
-    await ready(page);
-    assert.equal(await isLog(), false, 'links keep the choice');
-    await scaled('log');
+    await page.locator('label:has(#metric-points)').click();
+    assert.deepEqual(Object.keys(await labels()).sort(), ['0', '24,531', '−1', '−10', '−100', '−10k', '−1k'].sort());
+    for (const metric of ['points', 'prng', 'sessions', 'anim', 'startup', 'permove']) {
+      await page.locator(`label:has(#metric-${metric})`).click();
+      await fit.click();
+      const [lo, hi] = (await param('y_range')).split(',').map(Number);
+      assert.ok(lo >= 0 && hi > lo, `${metric}: ${lo}, ${hi}`);
+      assert.ok(Object.keys(await labels()).length >= 3, `${metric}: matched and fitted`);
+      const shownAt = await page.locator('#svg circle').count();
+      assert.equal(shownAt, 1, `${metric}: the highlighted team stays in view`);
+    }
     // Each phase keeps its own scale.
     await page.locator('label:has(#phase-two)').click();
     assert.equal(await page.locator('#scale-linear').isChecked(), true);

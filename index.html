@@ -396,6 +396,9 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 @media (max-width: 43.99rem) { #st-time { display: block; } }
 .st-nav { display: flex; gap: 0.35rem; flex-shrink: 0; margin-left: auto; }
 .st-nav button { width: 44px; height: 44px; padding: 0; font-size: var(--step-1); }
+#st-nav #st-speed { font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+/* Narrow phones: room for the slider and its date beside the buttons. */
+@media (max-width: 23.99rem) { .st-nav { gap: 0.2rem; } .st-nav button { width: 34px; } }
 #st-play { display: grid; place-items: center; }
 #st-play[aria-pressed="false"] .pause-icon, #st-play[aria-pressed="true"] .play-icon { display: none; }
 .scrubber { appearance: none; display: block; width: 100%; height: 28px; margin: 0; background: transparent; cursor: pointer; }
@@ -683,9 +686,9 @@ footer b { color: var(--ink); font-weight: 600; }
         <span class="seg-label" id="l-scale">Scale</span>
         <div class="opts">
           <label><input type="radio" disabled name="scale" id="scale-linear" value="linear" aria-describedby="scale-hint"><span>Linear</span></label>
-          <label><input type="radio" disabled name="scale" id="scale-log" value="log" aria-describedby="scale-hint"><span>Log</span></label>
+          <label data-tooltip-title="Log scale" data-tooltip="Spreads out the best scores, by how far each is from the maximum, or from zero where lower is better."><input type="radio" disabled name="scale" id="scale-log" value="log" aria-describedby="scale-hint"><span>Log</span></label>
         </div>
-        <p id="scale-hint" class="sr-only">Applies to every score axis in both plots. The log scale includes zero.</p>
+        <p id="scale-hint" class="sr-only">Applies to every score axis in both plots. Log spreads out the best scores, by how far each is from the maximum, or from zero where lower is better.</p>
       </div>
       <div class="plot-stack">
       <div class="seg" role="group" aria-labelledby="l-y-axis" data-plot="time">
@@ -757,6 +760,7 @@ footer b { color: var(--ink); font-weight: 600; }
         </button>
         <button id="st-next" type="button" aria-label="Next scoring run" data-tooltip="Next scoring run (→)" disabled>→</button>
         <button id="st-last" type="button" aria-label="Last scoring run" data-tooltip="Last scoring run (End)" disabled>⇥</button>
+        <button id="st-speed" type="button" aria-label="Playback speed: 1×" data-tooltip="Playback speed" disabled>1×</button>
       </div>
     </div>
     <p class="sub" id="st-sub">Use ← / → to step between runs. Click a column header to sort; select a row to highlight that team in the chart. Δ compares ranks with the preceding run. Changed scores briefly tint <span class="improvement">green</span> for improvement or <span class="regression">red</span> for regression.</p>
@@ -868,7 +872,8 @@ footer b { color: var(--ink); font-weight: 600; }
     return (r.pub_rng_pct * pm + (r.held_rng_pct ?? 0) * hm) / (pm + hm);
   }
 
-  // logFrom (default 1) is the smallest value a log axis sets apart from zero.
+  // logFrom (default 1) is the smallest distance from the best score that a log
+  // axis sets apart from it.
   const METRICS = {
     points: { title: 'Points', remainingTitle: 'Points remaining', col: 'points', pooled: true, max: 'max_points', fmt: fmtInt, value: (r, p) => pooled(r, p, 'points') },
     prng: { title: 'PRNG match', remainingTitle: 'PRNG remaining', col: 'prng', pooled: true, max: 100, fmt: fmtPrng, domain: [0, 100], logFrom: 0.01, tick: (v) => v + '%', value: prngPct },
@@ -883,14 +888,16 @@ footer b { color: var(--ink); font-weight: 600; }
     { col: 'undo', title: 'Undo/Redo', label: 'Undo' },
     { col: 'extension', title: 'Extension', label: 'Ext.' },
   ];
+  // logFrom follows how close teams came to each maximum, so that a log axis is
+  // not mostly empty: within 0.1 for correctness, but not within 10 for composite.
   const PHASE_TWO_SCORES = [
-    { col: 'composite', title: 'Composite', label: 'Comp.' },
-    { col: 'maintainability', title: 'Maintainability', label: 'Maint.', symbol: 'M', parts: [
+    { col: 'composite', title: 'Composite', label: 'Comp.', logFrom: 10 },
+    { col: 'maintainability', title: 'Maintainability', label: 'Maint.', symbol: 'M', logFrom: 10, parts: [
       { col: 'delta-efficiency', title: 'Delta Efficiency', label: 'Efficiency', field: 'code_delta' },
       // The judge credits provisional points even when the raw readability score is missing.
       { col: 'diff-readability', title: 'Diff Readability', label: 'Readability', field: 'diff_readability_points' },
     ] },
-    { col: 'correctness', title: 'Correctness', label: 'Corr.', symbol: 'C', parts: CORRECTNESS_PARTS },
+    { col: 'correctness', title: 'Correctness', label: 'Corr.', symbol: 'C', logFrom: 0.1, parts: CORRECTNESS_PARTS.map(part => ({ ...part, logFrom: 0.1 })) },
   ];
   const PHASE_TWO_GROUPS = PHASE_TWO_SCORES.flatMap(score => [
     { ...score, metric: score.col, max: 100 },
@@ -904,10 +911,10 @@ footer b { color: var(--ink); font-weight: 600; }
     undo: { title: 'Undo/Redo', text: '25 points. Roll back or redo up to 100 moves at command boundaries, fast enough for interactive play, with an option to disable undo and a conduct for playing without it.' },
     extension: { title: 'Extension parity', text: '25 points. Implement the JavaScript extension API so the supplied Quendor module runs faithfully on the port.' },
   };
-  for (const { col, title, field, component, max } of PHASE_TWO_GROUPS) {
+  for (const { col, title, field, component, max, logFrom } of PHASE_TWO_GROUPS) {
     const source = field ?? (component ? `${col}_points` : col);
     METRICS[col] = { title, col, phase: '2', pooled: false,
-      fmt: (v) => v.toFixed(2), domain: [0, max],
+      fmt: (v) => v.toFixed(2), domain: [0, max], logFrom,
       value: (r) => col === 'composite' && r.rank_eligible === false ? null : r[source],
     };
   }
@@ -992,31 +999,73 @@ footer b { color: var(--ink); font-weight: 600; }
     return segments.map((seg) => line(seg) ?? '').join('');
   }
 
-  // A score axis, linear or logarithmic. Scores reach zero, which a pure log
-  // scale cannot show, so this one is linear from zero to about logFrom.
-  const scoreScale = (metric) => (isLog() ? d3.scaleSymlog().constant(metric.logFrom ?? 1) : d3.scaleLinear());
+  // A score axis, linear or logarithmic. The log scale spreads out scores near
+  // the best one: near zero where lower is better, otherwise near the maximum,
+  // by the distance left to it. Scores reach both, which a pure log scale
+  // cannot show, so this one is linear up to a distance of about logFrom.
+  function scoreScale(metric, max) {
+    if (!isLog()) return d3.scaleLinear();
+    const scale = d3.scaleSymlog().constant(metric.logFrom ?? 1);
+    return max == null || metric.lowerIsBetter ? scale : belowMax(scale, max);
+  }
+  // Wraps a scale of distances below max as a scale of values.
+  function belowMax(scale, max) {
+    const flip = (v) => max - v;
+    const values = (v) => scale(flip(v));
+    values.max = max;
+    values.domain = (d) => (d ? (scale.domain(d.map(flip)), values) : scale.domain().map(flip));
+    values.range = (r) => (r ? (scale.range(r), values) : scale.range());
+    values.invert = (p) => flip(scale.invert(p));
+    values.copy = () => belowMax(scale.copy(), max);
+    return values;
+  }
+  // The largest maximum in these runs, as count maxima can change between them.
+  function largestMax(metric, runs) {
+    if (metric.domain) return metric.domain[1];
+    let largest = null;
+    for (const run of runs) {
+      run.byTeam.forEach((r) => {
+        const max = metricMax(metric, r, state.pool);
+        if (Number.isFinite(max)) largest = Math.max(largest ?? max, max);
+      });
+    }
+    return largest;
+  }
   // The speed fit's estimates can dip below zero; they are drawn at zero.
   const atLeastZero = (scale) => (v) => scale(Math.max(0, v));
-  // Ticks for a log axis, at least minGap pixels apart: zero and powers of ten,
-  // then their doubles and fives if those are few. A range too narrow for
-  // these gets evenly spaced values.
+  // Ticks for a log axis, at least minGap pixels apart: the best score and
+  // powers of ten away from it, then their fives and doubles if those are few.
+  // A range too narrow for these gets evenly spaced values.
   function logTicks(scale, metric, minGap) {
     const [lo, hi] = scale.domain();
+    const { max } = scale;
     const ticks = [];
     const add = (values) => values.forEach((v) => {
       if (v >= lo && v <= hi && ticks.every((t) => Math.abs(scale(t) - scale(v)) >= minGap)) ticks.push(v);
     });
-    const from = Math.log10(metric.logFrom ?? 1);
-    const powers = hi > 0 ? d3.range(Math.floor(Math.log10(hi)), from - 1, -1) : [];
+    // (toFixed: 100 - 0.1 is not quite 99.9 in binary.)
+    const away = (distances) => add(distances.map((d) => (max == null ? d : Number((max - d).toFixed(6)))));
+    const furthest = max == null ? hi : max - lo;
+    const powers = furthest > 0 ? d3.range(Math.floor(Math.log10(furthest)), Math.log10(metric.logFrom ?? 1) - 1, -1) : [];
     const times = (k) => powers.map((e) => Number(`${k}e${e}`)); // (exact, unlike 10 ** -2 * 5)
-    add([0, ...times(1)]);
-    if (ticks.length < 4) add([...times(5), ...times(2)]);
+    away([0]);
+    add([0]);
+    away(times(1));
+    if (ticks.length < 4) away([...times(5), ...times(2)]);
     const percent = metric.tick?.(0).endsWith('%') ? '%' : '';
-    if (ticks.length >= 3) return ticks.map((v) => [v, v === 0 || v >= 1 ? (metric.tick ?? d3.format('~s'))(v) : v + percent]);
-    const fmt = scale.tickFormat(5);
-    ticks.length = 0;
-    add(scale.ticks(5));
-    return ticks.map((v) => [v, fmt(v) + percent]);
+    if (ticks.length < 3) {
+      const fmt = d3.tickFormat(lo, hi, 5);
+      ticks.length = 0;
+      add(d3.ticks(lo, hi, 5));
+      return ticks.map((v) => [v, fmt(v) + percent]);
+    }
+    const label = metric.tick ?? d3.format('~s');
+    return ticks.map((v) => {
+      if (max != null && metric.domain) return [v, v + percent];
+      // Counts have uneven maxima, so their ticks say how far below it they are.
+      if (max != null && v !== 0) return [v, v === max ? fmtInt(max) : `−${label(Math.round(max - v))}`];
+      return [v, v === 0 || v >= 1 ? label(v) : v + percent];
+    });
   }
 
   const $ = (id) => document.getElementById(id);
@@ -1034,6 +1083,12 @@ footer b { color: var(--ink); font-weight: 600; }
   let mini = null;      // the overview's elements and current scale, once drawn
   let hoverTeam = null; // team whose chart line is under the pointer
   let playbackTimer = null;
+  const PLAYBACK_SPEEDS = [1, 2, 4, 8];
+  let playbackSpeed = 1; // for the visit
+  // At 1×, a step leaves time for the 480 ms score tint to finish.
+  const stepMs = () => 800 / playbackSpeed;
+  // Movement ends before playback's next step; other steps get all of it.
+  const moveMs = () => playbackTimer == null ? 360 : Math.min(360, stepMs() * 0.9);
   // pinned is the run the standings show (see pinnedIndex): a run's time
   // (epoch ms), 'end' for a frozen window's last run, or null to follow new
   // runs.
@@ -1045,16 +1100,14 @@ footer b { color: var(--ink); font-weight: 600; }
   // plot is 'time' (one metric over time) or 'scatter' (one metric against another).
   // xAxis and yAxis are the scatter's metrics. Phase two's match the official
   // leaderboard's plot; phase one's has none, so it sets accuracy against speed.
-  const PHASE_ONE_DEFAULTS = { plot: 'time', trails: 'show', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
-  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', sort: { key: 'composite-combined', dir: 'desc' } };
+  // Phase one's finish was decided by the last few points of 24,531, hence its log scale.
+  const PHASE_ONE_DEFAULTS = { plot: 'time', scale: 'log', trails: 'show', duration: DEFAULT_DURATION, end: null, xAxis: 'points', yAxis: 'permove', metric: 'points', pool: 'combined', display: 'remaining', sort: { key: 'points-combined', dir: 'asc' } };
+  const PHASE_TWO_DEFAULTS = { ...PHASE_ONE_DEFAULTS, xAxis: 'correctness', yAxis: 'maintainability', metric: 'composite', scale: 'linear', sort: { key: 'composite-combined', dir: 'desc' } };
   let DEFAULTS = PHASE_TWO_DEFAULTS;
-  // Phase one's remainders run from tens of thousands to zero, which a log
-  // scale spreads out. It would crowd scores that bunch near their maximum.
-  const defaultScale = () => (state.phase === '1' && state.display === 'remaining' ? 'log' : 'linear');
-  const isLog = () => (state.scale ?? defaultScale()) === 'log';
+  const isLog = () => state.scale === 'log';
   const phaseViews = new Map();
   let phaseRuns = { '1': [], '2': [] };
-  const state = { phase: '2', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Set(), pinned: null, yRange: null, scale: null }; // scale: null until the reader chooses one
+  const state = { phase: '2', ...DEFAULTS, sort: { ...DEFAULTS.sort }, highlight: new Set(), pinned: null, yRange: null };
 
   // Object.hasOwn needs Safari 15.4.
   const hasOwn = (obj, key) => typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key);
@@ -1325,7 +1378,7 @@ footer b { color: var(--ink); font-weight: 600; }
     if (state.yAxis !== DEFAULTS.yAxis) put('y_axis', state.yAxis);
     if (state.pool !== DEFAULTS.pool) put('pool', POOL_URL[state.pool]);
     if (state.display !== DEFAULTS.display) put('display', state.display);
-    if (isLog() !== (defaultScale() === 'log')) put('scale', state.scale);
+    if (state.scale !== DEFAULTS.scale) put('scale', state.scale);
     if (state.yRange) put('y_range', state.yRange.join(','));
     if (state.sort.key !== DEFAULTS.sort.key || state.sort.dir !== firstDir(state.sort.key)) {
       put('sort', sortToUrl(state.sort.key));
@@ -1453,13 +1506,8 @@ footer b { color: var(--ink); font-weight: 600; }
     // A run of the reader's that has left the data is unpinned: the page
     // rests on the window's last run again.
     if (pinnedIndex() == null) state.pinned = state.end == null ? null : 'end';
-    // Count maxima can change between runs. Use this window's largest maximum
-    // as the reference when converting a fixed axis between representations.
-    let maximum = null;
-    visible.forEach(s => s.byTeam.forEach(r => {
-      const max = metricMax(metric, r, state.pool);
-      if (Number.isFinite(max)) maximum = Math.max(maximum ?? max, max);
-    }));
+    // Also the reference when converting a fixed axis between representations.
+    const maximum = largestMax(metric, visible);
     view = { metric, maximum, i0, visible, series, t0: visible[0].t, t1: visible[visible.length - 1].t };
   }
 
@@ -1478,8 +1526,7 @@ footer b { color: var(--ink); font-weight: 600; }
   const AXIS_PICKERS = [['x-axis', 'xAxis'], ['y-axis', 'yAxis']];
   function renderFilters() {
     showPlotControls();
-    $(isLog() ? 'scale-log' : 'scale-linear').checked = true;
-    for (const name of ['phase', 'plot', 'trails', 'metric', 'pool', 'display']) {
+    for (const name of ['phase', 'plot', 'scale', 'trails', 'metric', 'pool', 'display']) {
       document.querySelectorAll(`input[name="${name}"]`).forEach((el) => { el.checked = el.value === state[name]; });
     }
     for (const [id, axis] of AXIS_PICKERS) {
@@ -1597,15 +1644,17 @@ footer b { color: var(--ink); font-weight: 600; }
     const [lo, hi] = extent;
     // Pad by a twentieth of the distance on the axis. Give flat series room
     // too, including a series whose values are all zero.
-    const axis = scoreScale(view.metric).domain(lo < hi ? [lo, hi] : [Math.min(0, lo), Math.abs(hi) || 1]);
+    const axis = scoreScale(view.metric, view.maximum).domain(lo < hi ? [lo, hi] : [Math.min(0, lo), Math.abs(hi) || 1]);
     const padded = [axis.invert(axis(lo) - 0.05), axis.invert(axis(hi) + 0.05)];
     if (lo >= 0) padded[0] = Math.max(0, padded[0]);
     let domain = d3.scaleLinear().domain(padded).nice().domain();
     if (isLog()) {
-      // Round each bound outward to two digits of its own size.
+      // Round each bound's distance from the best score outward, to two digits.
       const round = (v, to) => { const unit = 10 ** (Math.floor(Math.log10(v)) - 1); return Number((to(v / unit) * unit).toPrecision(2)); };
-      const [from, to] = padded;
-      domain = [from < (view.metric.logFrom ?? 1) / 2 ? Math.min(0, from) : round(from, Math.floor), round(to, Math.ceil)];
+      const { max } = axis;
+      const [near, far] = max == null ? padded : [Math.max(0, max - padded[1]), max - padded[0]];
+      const bounds = [near < (view.metric.logFrom ?? 1) / 2 ? Math.min(0, near) : round(near, Math.floor), round(far, Math.ceil)];
+      domain = max == null ? bounds : [Math.max(0, max - bounds[1]), max - bounds[0]].map((v) => Number(v.toFixed(6)));
     }
     if (view.metric.domain) {
       domain[0] = Math.max(domain[0], view.metric.domain[0]);
@@ -1663,7 +1712,10 @@ footer b { color: var(--ink); font-weight: 600; }
     view.series.forEach((pts) => pts.forEach((p) => { if (p.v != null) values.push(p.v); }));
     const [lo, hi] = m.domain ?? [0, Math.max(d3.max(values) ?? 1, 1e-9)];
     const x = d3.scaleTime().domain([view.t0, view.t1]).range([margin.left, W - margin.right]);
-    const yScale = scoreScale(m).domain(state.yRange ?? d3.scaleLinear().domain([lo, hi]).nice().domain()).range([H - margin.bottom, margin.top]);
+    const yScale = scoreScale(m, view.maximum).range([H - margin.bottom, margin.top]);
+    // (A log scale ends at the maximum, also when fixed bounds run past it.)
+    const bounds = state.yRange ?? (yScale.max == null ? d3.scaleLinear().domain([lo, hi]).nice().domain() : [0, yScale.max]);
+    yScale.domain(bounds[0] < yScale.max && bounds[1] > yScale.max ? [bounds[0], yScale.max] : bounds);
     const y = atLeastZero(yScale);
     chart = { x, y, margin, W, H };
 
@@ -1831,7 +1883,8 @@ footer b { color: var(--ink); font-weight: 600; }
     let hi = 0;
     series.forEach((pts) => pts.forEach(({ v }) => { if (v != null && v > hi) hi = v; }));
     const x = d3.scaleTime().domain([snapshots[0].t, snapshots[snapshots.length - 1].t]).range([margin.left, W - margin.right]);
-    const y = atLeastZero(scoreScale(m).domain(m.domain ?? [0, hi || 1]).range([bottom, top]));
+    const yScale = scoreScale(m, largestMax(m, snapshots));
+    const y = atLeastZero(yScale.domain(m.domain ?? [0, yScale.max ?? (hi || 1)]).range([bottom, top]));
     const line = d3.line().defined((d) => d.v != null).x((d) => x(d.t)).y((d) => y(d.v)).curve(d3.curveStepAfter);
 
     axis.attr('x1', margin.left).attr('x2', W - margin.right).attr('y1', bottom + 0.5).attr('y2', bottom + 0.5);
@@ -2129,8 +2182,9 @@ footer b { color: var(--ink); font-weight: 600; }
   // Bounds cover the whole window, so the frame holds still during playback.
   // A metric with a fixed range zooms to quarters of it, as the official plot
   // does, keeping the end that marks a perfect score.
-  function scatterDomain(metric, values) {
+  function scatterDomain(metric, values, logMax) {
     const [lo, hi] = d3.extent(values);
+    if (!metric.domain && logMax != null) return [0, logMax];
     if (!metric.domain) return d3.scaleLinear().domain([0, hi || 1]).nice().domain();
     const max = metric.domain[1];
     const q = max / 4;
@@ -2163,8 +2217,12 @@ footer b { color: var(--ink); font-weight: 600; }
     const left = gutter.left + Math.floor((W - gutter.left - gutter.right - side) / 2);
     const top = gutter.top;
     const inside = ([px, py]) => px >= left - 0.5 && px <= left + side + 0.5 && py >= top - 0.5 && py <= top + side + 0.5;
-    const baseX = scoreScale(mx).domain(scatterDomain(mx, values.map(v => v.x))).range([left, left + side]);
-    const baseY = scoreScale(my).domain(scatterDomain(my, values.map(v => v.y))).range([top + side, top]);
+    const axis = (metric, key, range) => {
+      const scale = scoreScale(metric, isLog() ? largestMax(metric, [...view.visible, shown]) : null);
+      return scale.domain(scatterDomain(metric, values.map(v => v[key]), scale.max)).range(range);
+    };
+    const baseX = axis(mx, 'x', [left, left + side]);
+    const baseY = axis(my, 'y', [top + side, top]);
     const transform = syncZoom(left, top, side, JSON.stringify([metrics, baseX.domain(), baseY.domain()]));
     const xScale = transform.rescaleX(baseX);
     const yScale = transform.rescaleY(baseY);
@@ -2218,7 +2276,9 @@ footer b { color: var(--ink); font-weight: 600; }
     };
     for (const [v, label] of ticks(mx, xScale, 40)) {
       line(v, x(v), top, x(v), top + side);
-      text(label, x(v), top + side + 17, 'middle');
+      const tick = text(label, x(v), top + side + 17, 'middle');
+      // A long label at the right edge moves in to stay whole.
+      tick.attr('x', Math.min(x(v), W - 1 - tick.node().getComputedTextLength() / 2));
     }
     for (const [v, label] of ticks(my, yScale, 22)) {
       line(v, left, y(v), left + side, y(v));
@@ -2257,7 +2317,7 @@ footer b { color: var(--ink); font-weight: 600; }
     if (moves) {
       const from = new Map(list.map(d => [d.team, d.now]));
       // The same pace as the table rows, which move with the dots.
-      scatterSvg.transition('move').duration(360).ease(d3.easeCubicOut).tween('move', () => t => {
+      scatterSvg.transition('move').duration(moveMs()).ease(d3.easeCubicOut).tween('move', () => t => {
         for (const d of dots.values()) d.now = [0, 1].map(k => from.get(d.team)[k] + (d.to[k] - from.get(d.team)[k]) * t);
         moveScatter();
       });
@@ -2720,7 +2780,8 @@ footer b { color: var(--ink); font-weight: 600; }
             const direction = v > Number(previous) ? 'increase' : 'decrease';
             const improved = metric.lowerIsBetter ? v < Number(previous) : v > Number(previous);
             td.dataset.tooltip = `Score ${direction}: ${metric.fmt(Number(previous))} → ${metric.fmt(v)}`;
-            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            // Above 2× tints would only flicker.
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches && (playbackTimer == null || playbackSpeed <= 2)) {
               td.animate([
                 { backgroundColor: `color-mix(in srgb, var(--${improved ? 'good' : 'bad'}) 18%, var(--bg))` },
                 { backgroundColor: 'transparent' },
@@ -2791,7 +2852,7 @@ footer b { color: var(--ink); font-weight: 600; }
       for (const { tr, dy } of moves) {
         if (Math.abs(dy) < 1) continue;
         tr.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }],
-          { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+          { duration: moveMs(), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
       }
     }
   }
@@ -2867,14 +2928,27 @@ footer b { color: var(--ink); font-weight: 600; }
     if (!view || view.visible.length < 2) return;
     // At the window's end, Play starts another pass from its first run.
     if (runForKey('ArrowRight') == null) pin(view.i0);
-    // Leave time for the 480 ms score tint to finish before the next step.
+    startPlayback();
+    renderRunControls();
+  }
+
+  function startPlayback() {
     playbackTimer = setInterval(() => {
       const i = runForKey('ArrowRight');
       if (i == null) return stopPlayback();
       pin(i);
       if (runForKey('ArrowRight') == null) stopPlayback();
-    }, 800);
-    renderRunControls();
+    }, stepMs());
+  }
+
+  // The next speed, and back to 1× after the last; playback carries on.
+  function cycleSpeed() {
+    playbackSpeed = PLAYBACK_SPEEDS[(PLAYBACK_SPEEDS.indexOf(playbackSpeed) + 1) % PLAYBACK_SPEEDS.length];
+    $('st-speed').textContent = `${playbackSpeed}×`;
+    $('st-speed').setAttribute('aria-label', `Playback speed: ${playbackSpeed}×`);
+    if (playbackTimer == null) return;
+    clearInterval(playbackTimer);
+    startPlayback();
   }
 
   function navigateRuns(e) {
@@ -3016,7 +3090,7 @@ footer b { color: var(--ink); font-weight: 600; }
     phaseViews.set(state.phase, { ...state, highlight: new Set(state.highlight) });
     const highlights = new Set(state.highlight);
     configurePhase(phase);
-    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, scale: null, highlight: highlights }, phaseViews.get(phase), { plot: state.plot, trails: state.trails });
+    Object.assign(state, { ...DEFAULTS, sort: { ...DEFAULTS.sort }, pinned: null, yRange: null, highlight: highlights }, phaseViews.get(phase), { plot: state.plot, trails: state.trails });
     setSnapshots(phaseRuns[phase]);
     hideHover();
     renderLatestRun();
@@ -3132,6 +3206,7 @@ footer b { color: var(--ink); font-weight: 600; }
     $('standings').addEventListener('keydown', navigateRuns);
     $('player').addEventListener('keydown', navigateRuns);
     $('st-play').addEventListener('click', togglePlayback);
+    $('st-speed').addEventListener('click', cycleSpeed);
     $('st-scrub').addEventListener('input', () => {
       const i = view.i0 + Number($('st-scrub').value); // before pausing redraws the slider
       stopPlayback();

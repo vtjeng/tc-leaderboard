@@ -97,9 +97,12 @@ the address bar, so a copied link reproduces the view:
   Values outside the bounds are clipped. Click it again to refit;
   **Reset**, or changing the metric or pool, restores automatic scaling.
 - `scale`: `log` or `linear`, for the score axes of both plots and the overview.
-  Absent, phase one's remaining view uses `log`, as it runs from tens of thousands
-  to zero, and everything else uses `linear`. The log scale is d3's symlog: it shows
-  zero and is close to linear below the metric's `logFrom` value.
+  Phase one defaults to `log`, phase two to `linear`. Log spreads out the best
+  scores. Where lower is better it is the log of the value; for matched and
+  phase-two scores it is the log of what is left to the maximum, so 90, 99 and
+  99.9 are evenly spaced. It is d3's symlog, which shows the best score itself
+  and is close to linear within the metric's `logFrom` of it. Count axes label
+  ticks by the distance, such as `−10`, from the largest maximum in the window.
 - `display`: absent or `remaining` shows unmatched Points, PRNG, Sessions,
   and Anim in both the chart and standings; `matched` shows matched values.
   The global Matched/Remaining switch converts fixed bounds (98–100% PRNG
@@ -142,7 +145,9 @@ to step through runs in the chart window. Home and End jump to its first and
 last run; Escape restores the window's resting run. An unavailable direction
 stays focusable so you can reverse with the keyboard.
 
-Play advances one run every 800 ms and pauses at the window's end. Playing from
+Play advances one run every 800 ms and pauses at the window's end. The speed
+button steps through 1×, 2×, 4× and 8× for the visit; movement shortens to match,
+and score tints are left out above 2×. Playing from
 the end restarts at the first run. Manual navigation, changing the window,
 metric, pool, or sort, and hiding the browser tab pause playback. The speed
 column reserves room for the startup + per-move expression, so changing a
