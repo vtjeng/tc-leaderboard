@@ -149,9 +149,16 @@ h1 {
   .topbar .opts label > span { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 0.3rem 3px; }
   .topbar .combined-suffix { display: none; }
 }
-.controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: start; }
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem 0.5rem; align-items: start; }
 .controls .opts { flex-wrap: wrap; }
-#phase-two-metric-options label > span { padding-inline: 0.35rem; }
+.controls .opts label > span { padding-inline: 0.5rem; }
+.controls #phase-two-metric-options label > span { padding-inline: 0.35rem; }
+/* Short names keep the controls on one row in narrower windows. */
+.short { display: none; }
+@media (max-width: 69.99rem) {
+  .short { display: inline; }
+  .long { display: none; }
+}
 .metric-options-frame { display: grid; min-width: 0; }
 /* The shared frame reserves layout space; each visible outline fits its buttons. */
 .metric-options-frame > .opts { grid-area: 1 / 1; justify-self: start; align-self: start; max-width: 100%; align-content: start; }
@@ -189,9 +196,9 @@ h1 {
 body.loading .opts, body.loading .range-row, body.load-failed .opts, body.load-failed .range-row { opacity: 0.55; pointer-events: none; }
 body.loading .controls { cursor: progress; }
 .card-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.y-actions { display: flex; gap: 0.35rem; }
+.y-actions { display: flex; gap: 0.25rem; }
 .y-actions button, .st-nav button {
-  padding: 0.45rem 0.65rem;
+  padding: 0.45rem 0.5rem;
   border: 1px solid var(--hairline);
   border-radius: 7px;
   background: var(--surface);
@@ -416,7 +423,8 @@ h2 { font-size: var(--step-1); font-weight: 600; line-height: 1.3; text-wrap: ba
 .plot-stack { display: grid; min-width: 0; }
 .plot-stack > * { grid-area: 1 / 1; align-self: start; min-width: 0; }
 .plot-stack > [inert] { visibility: hidden; }
-.axis-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 15rem)) auto; gap: 0.75rem; }
+.axis-pickers { display: grid; grid-template-columns: repeat(2, minmax(0, 15rem)) auto; gap: 0.75rem 0.5rem; }
+@media (max-width: 69.99rem) { .axis-pickers { grid-template-columns: repeat(2, minmax(0, 11rem)) auto; } }
 .axis-pickers .opts { flex-wrap: nowrap; justify-self: start; }
 .axis-pickers .select-wrap { max-width: 15rem; }
 /* Phones: two rows, about the height of the metric buttons stacked under these. */
@@ -695,14 +703,14 @@ footer b { color: var(--ink); font-weight: 600; }
         <span class="seg-label" id="l-y-axis">Y range <span id="y-status" role="status">· automatic</span></span>
         <p id="y-hint" class="sr-only">Fit the highlighted teams in the current window, then hold that range as you move through time. Fit again to update it. Reset Y-axis, or changing the metric or pool, restores automatic scaling.</p>
         <div class="y-actions">
-          <button type="button" id="fit-highlighted" aria-describedby="y-hint" data-tooltip-title="Fit highlighted" disabled>Fit highlighted</button>
+          <button type="button" id="fit-highlighted" aria-describedby="y-hint" aria-label="Fit highlighted" data-tooltip-title="Fit highlighted" disabled>Fit<span class="long"> highlighted</span></button>
           <button type="button" id="reset-y" data-tooltip-title="Reset Y-axis" data-tooltip="Restore automatic scaling for the current metric and pool." disabled aria-label="Reset Y-axis">Reset</button>
         </div>
       </div>
       <div class="seg" role="group" aria-labelledby="l-zoom" data-plot="scatter" inert>
         <span class="seg-label" id="l-zoom">Zoom <span id="zoom-status" role="status">· 1×</span></span>
         <div class="y-actions" id="zoom-actions">
-          <button type="button" id="zoom-fit" aria-label="Fit highlighted teams" data-tooltip="Zoom to the highlighted teams in this run." disabled>Fit highlighted</button>
+          <button type="button" id="zoom-fit" aria-label="Fit highlighted teams" data-tooltip="Zoom to the highlighted teams in this run." disabled>Fit<span class="long"> highlighted</span></button>
           <button type="button" id="zoom-reset" data-tooltip="Show every team (0)" disabled>Reset</button>
           <button type="button" id="zoom-out" aria-label="Zoom out" data-tooltip="Zoom out (−)" disabled>−</button>
           <button type="button" id="zoom-in" aria-label="Zoom in" data-tooltip="Zoom in (+)" disabled>+</button>
@@ -3360,7 +3368,13 @@ footer b { color: var(--ink); font-weight: 600; }
       input.type = 'radio'; input.name = 'metric'; input.value = key; input.disabled = true;
       input.setAttribute('aria-label', title);
       const span = document.createElement('span');
-      span.textContent = key === 'delta-efficiency' || key === 'diff-readability' ? short : title;
+      // Two lengths, of which the stylesheet shows one; aria-label has the full name.
+      for (const [length, text] of [['long', key === 'delta-efficiency' || key === 'diff-readability' ? short : title], ['short', short]]) {
+        const name = document.createElement('span');
+        name.className = length;
+        name.textContent = text;
+        span.append(name);
+      }
       label.append(input, span); $('phase-two-metric-options').append(label);
     }
     CORRECTNESS_PARTS.forEach(({ col: key, title }, i) => {

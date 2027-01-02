@@ -60,7 +60,8 @@ const axisText = page => page.locator('#scatter .axes text').evaluateAll(els => 
   try {
     // The served history: official axes, a square plot, legible labels, and a
     // frame that stays put when plots, axes, zoom, highlights and runs change.
-    await Promise.all([1280, 900, 640, 390, 320].map(async width => {
+    // 1120px is the narrowest width with full metric names.
+    await Promise.all([1280, 1120, 900, 640, 390, 320].map(async width => {
       const page = await browser.newPage({ viewport: { width, height: 844 } });
       await page.goto(`${base}?phase=2`);
       await ready(page);
@@ -87,6 +88,8 @@ const axisText = page => page.locator('#scatter .axes text').evaluateAll(els => 
       const parts = await page.locator('#player :is(button, input, b)').evaluateAll(els => els.map(el => el.getBoundingClientRect()).filter(r => r.width).map(r => [r.left, r.right, r.top, r.bottom]));
       assert.ok(parts.every(([l, r, t, b]) => l >= slot.x - 0.5 && r <= slot.x + slot.width + 0.5 && t >= slot.y - 0.5 && b <= slot.y + slot.height + 0.5), `the player fits its slot at ${width}px`); // Half a pixel for rounding.
       before = await layout(page);
+      // One row of controls from tablet width up; 60px is less than two rows.
+      if (width >= 900) assert.ok(before['.controls'][3] < 60, `controls fit one row at ${width}px`);
       const p = await plot(page);
       assert.ok(Math.abs(p.width - p.height) < 0.01, `square at ${width}px: ${p.width} × ${p.height}`);
       assert.equal(await inside(page), true, `no sideways page scroll at ${width}px`);
